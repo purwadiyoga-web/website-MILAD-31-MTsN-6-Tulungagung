@@ -436,7 +436,7 @@ export const EVENTS_REGISTRY: CompetitionEvent[] = [
     },
     registration: {
       googleFormUrl:
-        'https://docs.google.com/forms/d/e/1FAIpQLSdd5PmHfh-2CbTX8rh0aTNx6GKzLI1jqYjmLtj-dYy1hkbGpA/viewform',
+        'https://docs.google.com/forms/d/e/1FAIpQLSdd5PmHfh-2CbTX8rh0aTNx6GKzLI1jqYjmLtj-dYy1hkbGpA/viewform?usp=dialog',
       isFormLive: true,
       fee: 'Rp 100.000 / grup',
       contactPersonName: 'Umi Maghfiroh',
