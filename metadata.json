@@ -1,0 +1,6 @@
+{
+  "name": "MILAD Ke-31 MTsN 6 Tulungagung",
+  "description": "Portal resmi rangkaian lomba dan informasi MILAD Ke-31 MTsN 6 Tulungagung: KOMPAKBIMA, Kaligrafi, Menyanyi Islami, Pidato Bahasa Inggris, dan Hadroh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
