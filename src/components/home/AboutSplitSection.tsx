@@ -68,7 +68,7 @@ export function AboutSplitSection() {
             <div className="relative z-10 flex items-start justify-between gap-4">
               <div>
                 <p className="font-heading font-bold text-xs tracking-[0.16em] uppercase text-brand-mint">
-                  Edisi 2026
+                  Edisi {SITE_CONFIG.year}
                 </p>
                 <p className="font-heading font-extrabold text-xl sm:text-2xl text-white mt-1">
                   31 Tahun Menginspirasi
@@ -87,16 +87,16 @@ export function AboutSplitSection() {
             {/* Bottom Summary Points */}
             <div className="relative z-10 pt-8 mt-8 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <p className="font-heading font-extrabold text-lg text-white tabular-nums">4 Cabang</p>
-                <p className="text-xs text-white/80 mt-0.5">Pendaftaran Google Form Aktif</p>
+                <p className="font-heading font-extrabold text-lg text-white tabular-nums">5 Cabang</p>
+                <p className="text-xs text-white/80 mt-0.5">Akademik, Seni, Vokal &amp; Pidato</p>
               </div>
               <div>
                 <p className="font-heading font-extrabold text-lg text-brand-mint tabular-nums">KOMPAKBIMA</p>
                 <p className="text-xs text-white/80 mt-0.5">Portal Khusus Segera Hadir</p>
               </div>
               <div>
-                <p className="font-heading font-extrabold text-lg text-white">Gratis</p>
-                <p className="text-xs text-white/80 mt-0.5">Terbuka Siswa SD/MI Sederajat</p>
+                <p className="font-heading font-extrabold text-lg text-white">SD / MI</p>
+                <p className="text-xs text-white/80 mt-0.5">Terbuka Pelajar Negeri &amp; Swasta</p>
               </div>
             </div>
           </div>

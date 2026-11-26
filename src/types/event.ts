@@ -44,6 +44,7 @@ export interface CompetitionRegistration {
 export interface CompetitionJuknis {
   documentCode: string;
   lastUpdated: string;
+  isJuknisReady?: boolean;
   pdfUrl?: string;
   generalRules: JuknisRuleGroup[];
   scoringCriteria: ScoringCriterion[];

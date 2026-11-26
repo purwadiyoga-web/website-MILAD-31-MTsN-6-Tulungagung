@@ -92,35 +92,54 @@ export function EventDetailPage() {
               </div>
             </div>
 
-            {/* Primary CTA: Google Form Registration */}
+            {/* Primary CTA: Google Form Registration or Contact Person fallback */}
             <div className="no-print flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
-              <a
-                href={event.registration.googleFormUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs tracking-wide uppercase transition-all shadow-lg shadow-brand-mint/20 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <span>Daftar via Google Form</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
+              {event.registration.isFormLive && event.registration.googleFormUrl ? (
+                <>
+                  <a
+                    href={event.registration.googleFormUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs tracking-wide uppercase transition-all shadow-lg shadow-brand-mint/20 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <span>Daftar via Google Form</span>
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
 
-              <button
-                type="button"
-                onClick={handleCopyFormLink}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-brand-surface hover:bg-white/10 border border-white/10 text-xs font-heading font-bold text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint"
-              >
-                {copiedLink ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-brand-mint" />
-                    <span className="text-brand-mint">Tautan Form Disalin</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Salin Link Pendaftaran</span>
-                  </>
-                )}
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyFormLink}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-brand-surface hover:bg-white/10 border border-white/10 text-xs font-heading font-bold text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint"
+                  >
+                    {copiedLink ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-brand-mint" />
+                        <span className="text-brand-mint">Tautan Form Disalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Salin Link Pendaftaran</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a
+                    href={event.registration.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs tracking-wide uppercase transition-all shadow-lg shadow-brand-mint/20 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Daftar via WhatsApp Panitia</span>
+                  </a>
+                  <p className="text-[11px] text-center text-brand-lavender">
+                    Tautan Google Form menyusul
+                  </p>
+                </>
+              )}
             </div>
           </div>
 
@@ -168,7 +187,7 @@ export function EventDetailPage() {
             <div className="p-4 rounded-xl bg-brand-surface/60 border border-white/10 print-surface">
               <div className="flex items-center gap-2 text-xs font-heading font-bold text-brand-mint mb-1">
                 <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Lokasi &amp; Kuota</span>
+                <span>Lokasi &amp; Cakupan</span>
               </div>
               <p className="text-sm text-white font-semibold print-text-dark">
                 {event.schedule.venue}
@@ -209,15 +228,21 @@ export function EventDetailPage() {
                 ))}
               </ol>
 
-              <a
-                href={event.registration.googleFormUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs tracking-wide uppercase transition-colors shadow-lg shadow-brand-mint/15"
-              >
-                <span>Buka Formulir Google Form</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
+              {event.registration.isFormLive && event.registration.googleFormUrl ? (
+                <a
+                  href={event.registration.googleFormUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs tracking-wide uppercase transition-colors shadow-lg shadow-brand-mint/15"
+                >
+                  <span>Buka Formulir Google Form</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-brand-darker/60 border border-white/10 text-xs text-brand-lavender text-center">
+                  Link pendaftaran Google Form belum tersedia. Pendaftaran dan konfirmasi dapat menghubungi narahubung di bawah ini.
+                </div>
+              )}
 
               <div className="mt-5 pt-5 border-t border-white/10">
                 <p className="text-xs font-heading font-bold text-white/80 uppercase tracking-wider mb-2">

@@ -8,15 +8,17 @@ interface BrochureCardProps {
   event: CompetitionEvent;
 }
 
-function PosterArtwork({ event }: { event: CompetitionEvent }) {
+function PosterArtwork({ event, isModal = false }: { event: CompetitionEvent; isModal?: boolean }) {
   if (event.brosur.imageUrl) {
     return (
-      <img
-        src={event.brosur.imageUrl}
-        alt={`Brosur resmi ${event.title} ${SITE_CONFIG.eventName}`}
-        referrerPolicy="no-referrer"
-        className="w-full h-full object-cover"
-      />
+      <div className="w-full h-full bg-brand-darker flex items-center justify-center">
+        <img
+          src={event.brosur.imageUrl}
+          alt={`Brosur resmi ${event.title} ${SITE_CONFIG.eventName}`}
+          referrerPolicy="no-referrer"
+          className={`w-full h-full object-contain ${isModal ? 'max-h-[85vh]' : ''}`}
+        />
+      </div>
     );
   }
 
@@ -86,9 +88,7 @@ function PosterArtwork({ event }: { event: CompetitionEvent }) {
       {/* Poster Footer */}
       <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2 text-[11px] text-white/85">
         <span className="truncate">{event.schedule.competitionDate}</span>
-        <span className="font-heading font-bold text-brand-mint shrink-0">
-          {event.registration.fee.includes('Gratis') ? 'GRATIS' : 'RESMI'}
-        </span>
+        <span className="font-heading font-bold text-brand-mint shrink-0">RESMI</span>
       </div>
     </div>
   );
@@ -107,6 +107,8 @@ export function BrochureCard({ event }: BrochureCardProps) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isLightboxOpen]);
+
+  const hasImageFile = Boolean(event.brosur.imageUrl);
 
   return (
     <>
@@ -130,7 +132,7 @@ export function BrochureCard({ event }: BrochureCardProps) {
           </button>
         </div>
 
-        {/* 3:4 Portrait Brochure Frame */}
+        {/* Brochure Frame (9:16 for uploaded vertical poster, 3:4 for generated digital poster) */}
         <div
           onClick={() => setIsLightboxOpen(true)}
           role="button"
@@ -142,7 +144,9 @@ export function BrochureCard({ event }: BrochureCardProps) {
             }
           }}
           aria-label={`Lihat ukuran penuh brosur ${event.title}`}
-          className="aspect-[3/4] w-full rounded-xl overflow-hidden border border-white/15 cursor-pointer group transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint"
+          className={`${
+            hasImageFile ? 'aspect-[9/16]' : 'aspect-[3/4]'
+          } w-full rounded-xl overflow-hidden border border-white/15 cursor-pointer group transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint`}
         >
           <PosterArtwork event={event} />
         </div>
@@ -160,8 +164,7 @@ export function BrochureCard({ event }: BrochureCardProps) {
           {event.brosur.downloadUrl ? (
             <a
               href={event.brosur.downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              download={`Brosur-${event.slug}-Milad-31-MTsN-6-Tulungagung.jpeg`}
               className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-brand-mint hover:bg-brand-mintHover text-brand-darker text-xs font-heading font-bold transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
@@ -183,25 +186,27 @@ export function BrochureCard({ event }: BrochureCardProps) {
       {/* Lightbox Modal */}
       {isLightboxOpen && (
         <div
-          className="no-print fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="no-print fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setIsLightboxOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-label={`Pratinjau Brosur ${event.title}`}
         >
           <div
-            className="relative w-full max-w-md aspect-[3/4] rounded-2xl overflow-hidden shadow-2xl border border-white/20"
+            className={`relative w-full ${
+              hasImageFile ? 'max-w-lg max-h-[90vh]' : 'max-w-md aspect-[3/4]'
+            } rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-brand-darker`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setIsLightboxOpen(false)}
-              className="absolute top-3 right-3 z-20 inline-flex items-center justify-center w-10 h-10 rounded-full bg-brand-darker/80 text-white hover:text-brand-mint transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint"
+              className="absolute top-3 right-3 z-20 inline-flex items-center justify-center w-10 h-10 rounded-full bg-brand-darker/85 text-white hover:text-brand-mint transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint"
               aria-label="Tutup pratinjau brosur"
             >
               <X className="w-5 h-5" />
             </button>
-            <PosterArtwork event={event} />
+            <PosterArtwork event={event} isModal />
           </div>
         </div>
       )}

@@ -1,6 +1,15 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
 import { SiteLayout } from '../../components/layout/SiteLayout';
 import { EventLineArtIcon } from '../../components/icons/EventIcons';
 import { getEventBySlug, getStandardEvents } from '../../data/events';
@@ -22,9 +31,32 @@ export function KompakbimaComingSoonPage() {
 
   const subjects = [
     { name: 'Bahasa Indonesia', desc: 'Literasi teks, pemahaman bacaan, dan kebahasaan.' },
-    { name: 'IPAS', desc: 'Penalaran sains alam dan sosial terapan tingkat SD/MI.' },
+    { name: 'IPA', desc: 'Penalaran ilmu pengetahuan alam tingkat SD/MI.' },
     { name: 'Matematika', desc: 'Logika numerik, pemecahan masalah, dan geometri.' },
     { name: 'Pendidikan Agama', desc: 'Wawasan keislaman, akhlak, fikih, dan sejarah Islam.' },
+  ];
+
+  const scheduleSummary = [
+    {
+      label: 'Pendaftaran',
+      value: '7 – 16 Januari 2027',
+      note: 'Ditutup pukul 12.00 WIB',
+    },
+    {
+      label: 'Verifikasi Data',
+      value: '19 – 21 Januari 2027',
+      note: 'Validasi berkas & akun peserta',
+    },
+    {
+      label: 'Pelaksanaan Tes',
+      value: '24 Januari 2027',
+      note: 'Kampus MTsN 6 Tulungagung',
+    },
+    {
+      label: 'Biaya & Kuota',
+      value: 'Rp 25.000',
+      note: 'Golden Ticket untuk 200 orang',
+    },
   ];
 
   const upcomingPortalModules = [
@@ -36,12 +68,12 @@ export function KompakbimaComingSoonPage() {
     {
       icon: ShieldCheck,
       title: 'Verifikasi & Kartu Peserta Digital',
-      desc: 'Validasi berkas secara online disertai penerbitan nomor dan kartu peserta resmi secara otomatis.',
+      desc: 'Validasi berkas pada jadwal 19–21 Januari 2027 disertai penerbitan nomor dan kartu peserta resmi.',
     },
     {
       icon: BookOpen,
-      title: 'Informasi Teknis & Jadwal Sesi',
-      desc: 'Pengaturan ruang ujian, pengumuman hasil seleksi, dan akses informasi khusus peserta KOMPAKBIMA.',
+      title: 'Informasi Tes & Pengumuman',
+      desc: 'Pengaturan sesi tes tanggal 24 Januari 2027 dan pemeringkatan 200 peraih Golden Ticket.',
     },
   ];
 
@@ -85,7 +117,7 @@ export function KompakbimaComingSoonPage() {
 
               <p className="text-sm sm:text-base text-brand-lavender leading-relaxed mb-8">
                 {kompakbima?.description ??
-                  'KOMPAKBIMA (Kompetensi Akademik Bahasa Indonesia, IPAS, Matematika, dan Pendidikan Agama) sedang disiapkan sebagai sistem portal tersendiri lengkap dengan fitur registrasi akun peserta dan pengelolaan kompetisi terpadu.'}
+                  'KOMPAKBIMA (Kompetensi Akademik Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama) sedang disiapkan sebagai sistem portal tersendiri lengkap dengan fitur registrasi akun peserta dan verifikasi data.'}
               </p>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -118,6 +150,27 @@ export function KompakbimaComingSoonPage() {
               </div>
             </div>
           </div>
+
+          {/* 4-Column Schedule & Key Info Strip */}
+          <div className="relative z-10 mt-8 pt-8 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {scheduleSummary.map((item) => (
+              <div
+                key={item.label}
+                className="p-4 rounded-xl bg-brand-darker/60 border border-white/10"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-heading font-bold text-brand-mint mb-1">
+                  {item.label === 'Biaya & Kuota' ? (
+                    <Award className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{item.label}</span>
+                </div>
+                <p className="text-sm font-bold text-white tabular-nums">{item.value}</p>
+                <p className="text-xs text-brand-lavender mt-1">{item.note}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* 4 Bidang Uji KOMPAKBIMA */}
@@ -127,7 +180,7 @@ export function KompakbimaComingSoonPage() {
               Bidang Kompetisi
             </p>
             <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-white">
-              4 Mata Pelajaran Terintegrasi
+              4 Mata Pelajaran yang Diujikan
             </h2>
           </div>
 
@@ -190,10 +243,10 @@ export function KompakbimaComingSoonPage() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
               <p className="font-heading text-xs font-bold tracking-[0.14em] uppercase text-brand-mint mb-1">
-                Pendaftaran Sudah Dibuka
+                Informasi Cabang Lain
               </p>
               <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-white">
-                Ikuti Cabang Lomba Lainnya Sekarang
+                Lihat Cabang Lomba Lainnya
               </h2>
             </div>
             <Link
@@ -218,12 +271,13 @@ export function KompakbimaComingSoonPage() {
                   <h3 className="font-heading font-bold text-base text-white group-hover:text-brand-mint transition-colors mb-2">
                     {event.title}
                   </h3>
-                  <p className="text-xs text-brand-lavender leading-relaxed">
-                    {event.schedule.competitionDate}
+                  <p className="text-xs text-brand-lavender leading-relaxed inline-flex items-start gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-brand-mint shrink-0 mt-0.5" />
+                    <span>{event.registration.isFormLive ? 'Google Form Aktif' : 'Brosur Resmi Tersedia'}</span>
                   </p>
                 </div>
                 <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-heading font-bold text-white/90 group-hover:text-brand-mint transition-colors">
-                  <span>Juknis &amp; Daftar</span>
+                  <span>Buka Halaman</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </div>
               </Link>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, CheckCircle2, Download, FileText, Printer } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Download, FileText, Printer } from 'lucide-react';
 import { CompetitionEvent } from '../../types/event';
 
 interface JuknisViewerProps {
@@ -11,16 +11,21 @@ type JuknisTab = 'semua' | 'ketentuan' | 'penilaian' | 'hadiah';
 export function JuknisViewer({ event }: JuknisViewerProps) {
   const [activeTab, setActiveTab] = useState<JuknisTab>('semua');
 
-  const tabs: { id: JuknisTab; label: string }[] = [
-    { id: 'semua', label: 'Semua Bagian' },
-    { id: 'ketentuan', label: 'Ketentuan & Teknis' },
-    { id: 'penilaian', label: 'Kriteria Penilaian' },
-    { id: 'hadiah', label: 'Hadiah & Penghargaan' },
+  const hasScoring = event.juknis.scoringCriteria.length > 0;
+  const hasPrizes = event.juknis.prizes.length > 0;
+  const isJuknisPending = event.juknis.isJuknisReady === false;
+
+  const tabs: { id: JuknisTab; label: string; visible: boolean }[] = [
+    { id: 'semua', label: 'Semua Bagian', visible: true },
+    { id: 'ketentuan', label: 'Ketentuan & Teknis', visible: event.juknis.generalRules.length > 0 },
+    { id: 'penilaian', label: 'Kriteria Penilaian', visible: hasScoring },
+    { id: 'hadiah', label: 'Hadiah & Penghargaan', visible: hasPrizes },
   ];
 
-  const showKetentuan = activeTab === 'semua' || activeTab === 'ketentuan';
-  const showPenilaian = activeTab === 'semua' || activeTab === 'penilaian';
-  const showHadiah = activeTab === 'semua' || activeTab === 'hadiah';
+  const showKetentuan =
+    (activeTab === 'semua' || activeTab === 'ketentuan') && event.juknis.generalRules.length > 0;
+  const showPenilaian = (activeTab === 'semua' || activeTab === 'penilaian') && hasScoring;
+  const showHadiah = (activeTab === 'semua' || activeTab === 'hadiah') && hasPrizes;
 
   return (
     <section
@@ -68,32 +73,51 @@ export function JuknisViewer({ event }: JuknisViewerProps) {
         </div>
       </div>
 
+      {/* Notice when detailed Juknis is still pending release */}
+      {isJuknisPending && (
+        <div className="mt-6 p-4 rounded-xl bg-brand-darker/60 border border-brand-mint/30 flex items-start gap-3">
+          <Clock className="w-5 h-5 text-brand-mint shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-heading font-bold text-sm text-white">
+              Dokumen Juknis Lengkap Segera Rilis
+            </p>
+            <p className="text-xs text-brand-lavender leading-relaxed mt-1">
+              Saat ini informasi resmi yang telah dirilis berasal dari Brosur Resmi {event.title}. Rincian teknis penilaian dan dokumen Juknis lengkap akan diperbarui segera oleh panitia.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Interactive Filter Tabs */}
-      <div
-        role="tablist"
-        aria-label="Bagian Petunjuk Teknis"
-        className="no-print flex items-center gap-1.5 overflow-x-auto py-4 border-b border-white/10"
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              role="tab"
-              type="button"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-heading font-bold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint ${
-                isActive
-                  ? 'bg-brand-mint text-brand-darker'
-                  : 'bg-brand-darker/60 text-brand-lavender hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      {tabs.filter((t) => t.visible).length > 1 && (
+        <div
+          role="tablist"
+          aria-label="Bagian Petunjuk Teknis"
+          className="no-print flex items-center gap-1.5 overflow-x-auto py-4 border-b border-white/10"
+        >
+          {tabs
+            .filter((t) => t.visible)
+            .map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-heading font-bold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-mint ${
+                    isActive
+                      ? 'bg-brand-mint text-brand-darker'
+                      : 'bg-brand-darker/60 text-brand-lavender hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+        </div>
+      )}
 
       {/* Content Sections */}
       <div className="pt-6 space-y-8">
