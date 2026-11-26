@@ -19,7 +19,7 @@ export function AboutSplitSection() {
             Ajang Kreativitas, Sportivitas dan Syiar Pelajar Berprestasi.
           </h3>
           <p className="text-sm text-brand-lavender leading-[1.8] mb-6">
-            Seluruh cabang lomba seni, bahasa, dan keagamaan kini telah memiliki halaman informasi masing-masing lengkap dengan petunjuk teknis (Juknis), brosur resmi, serta tautan pendaftaran Google Form. Khusus KOMPAKBIMA akan segera hadir dengan portal registrasi akun terpisah.
+            Seluruh cabang lomba seni, bahasa, dan keagamaan kini telah memiliki halaman informasi masing-masing lengkap dengan petunjuk teknis (Juknis), brosur resmi, serta tautan pendaftaran Google Form. Khusus KOMPAKBIMA telah dibuka melalui portal pendaftaran Mandiri dan Kolektif (.xlsx).
           </p>
 
           <div className="flex flex-wrap items-center gap-4">
@@ -35,7 +35,7 @@ export function AboutSplitSection() {
               to="/kompakbima"
               className="inline-flex items-center gap-2 text-xs font-heading font-bold text-brand-lavender hover:text-brand-mint transition-colors"
             >
-              <span>Info Portal KOMPAKBIMA</span>
+              <span>Buka Portal KOMPAKBIMA</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -92,7 +92,7 @@ export function AboutSplitSection() {
               </div>
               <div>
                 <p className="font-heading font-extrabold text-lg text-brand-mint tabular-nums">KOMPAKBIMA</p>
-                <p className="text-xs text-white/80 mt-0.5">Portal Khusus Segera Hadir</p>
+                <p className="text-xs text-white/80 mt-0.5">Portal Mandiri &amp; Kolektif (.xlsx)</p>
               </div>
               <div>
                 <p className="font-heading font-extrabold text-lg text-white">SD / MI</p>

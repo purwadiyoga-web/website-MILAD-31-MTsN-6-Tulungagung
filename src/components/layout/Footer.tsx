@@ -35,7 +35,9 @@ export function Footer() {
                   >
                     <span>{event.title}</span>
                     {event.isStandalonePortal && (
-                      <span className="text-xs text-brand-mint/80">· Segera Hadir</span>
+                      <span className="text-xs text-brand-mint/80">
+                        {event.status === 'coming-soon' ? '· Segera Hadir' : '· Portal Khusus'}
+                      </span>
                     )}
                   </Link>
                 </li>
