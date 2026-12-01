@@ -1,0 +1,24 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Blokir akses HTTP langsung ke folder kode internal (app/) dan penyimpanan (storage/)
+  RewriteRule ^(app|storage)(/|$) - [F,L]
+
+  # Jangan arahkan aset statis, CSS, JS, atau gambar yang memang ada
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Arahkan seluruh permintaan lainnya ke front-controller sederhana index.php
+  RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+<FilesMatch "^(\.(env|htaccess)|package\.json|server\.ts|metadata\.json|schema\.sql)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
