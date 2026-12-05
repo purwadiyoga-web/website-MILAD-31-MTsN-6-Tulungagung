@@ -212,22 +212,26 @@ $hideFooter = $hideFooter ?? false;
             if (e.key === THEME_KEY) applyTheme(getMode());
           });
 
-          // Toggle eye button support across all password inputs
-          document.addEventListener('click', function (ev) {
-            var toggleBtn = ev.target && ev.target.closest ? ev.target.closest('[data-toggle-password]') : null;
-            if (!toggleBtn) return;
-            var targetId = toggleBtn.getAttribute('data-toggle-password');
-            var inp = targetId ? document.getElementById(targetId) : null;
-            if (!inp) return;
-            var show = inp.type === 'password';
-            inp.type = show ? 'text' : 'password';
-            toggleBtn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password');
-            toggleBtn.setAttribute('title', show ? 'Sembunyikan password' : 'Lihat password');
-            var eyeShow = toggleBtn.querySelector('[data-eye-show]');
-            var eyeHide = toggleBtn.querySelector('[data-eye-hide]');
-            if (eyeShow) eyeShow.classList.toggle('hidden', show);
-            if (eyeHide) eyeHide.classList.toggle('hidden', !show);
-          });
+          // Toggle eye button support across all password inputs (single global binding)
+          if (!window.__kbPasswordToggleBound) {
+            window.__kbPasswordToggleBound = true;
+            document.addEventListener('click', function (ev) {
+              var toggleBtn = ev.target && ev.target.closest ? ev.target.closest('[data-toggle-password]') : null;
+              if (!toggleBtn) return;
+              ev.preventDefault();
+              var targetId = toggleBtn.getAttribute('data-toggle-password');
+              var inp = targetId ? document.getElementById(targetId) : null;
+              if (!inp) return;
+              var show = inp.type === 'password';
+              inp.type = show ? 'text' : 'password';
+              toggleBtn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Lihat password');
+              toggleBtn.setAttribute('title', show ? 'Sembunyikan password' : 'Lihat password');
+              var eyeShow = toggleBtn.querySelector('[data-eye-show]');
+              var eyeHide = toggleBtn.querySelector('[data-eye-hide]');
+              if (eyeShow) eyeShow.classList.toggle('hidden', show);
+              if (eyeHide) eyeHide.classList.toggle('hidden', !show);
+            });
+          }
 
           var btn = document.getElementById('mobile-menu-toggle');
           var drawer = document.getElementById('mobile-nav-drawer');

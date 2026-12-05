@@ -791,24 +791,5 @@
     exportAllParticipantsExcel: exportAllParticipantsExcel,
     downloadCollectiveAccountsExcel: downloadCollectiveAccountsExcel
   };
-
-  if (global.document) {
-    global.document.addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('[data-toggle-password]') : null;
-      if (!btn) return;
-      var targetId = btn.getAttribute('data-toggle-password');
-      var input = targetId ? global.document.getElementById(targetId) : null;
-      if (!input) return;
-      var willShow = input.type === 'password';
-      input.type = willShow ? 'text' : 'password';
-      var eyeShow = btn.querySelector('[data-eye-show]');
-      var eyeHide = btn.querySelector('[data-eye-hide]');
-      if (eyeShow) eyeShow.classList.toggle('hidden', willShow);
-      if (eyeHide) eyeHide.classList.toggle('hidden', !willShow);
-      var label = willShow ? 'Sembunyikan password' : 'Lihat password';
-      btn.setAttribute('aria-label', label);
-      btn.setAttribute('title', label);
-    });
-  }
 })(window);
 
