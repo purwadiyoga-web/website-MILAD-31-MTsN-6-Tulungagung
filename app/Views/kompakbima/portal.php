@@ -13,7 +13,7 @@ $isRegistrationActive = $regStatus === 'open' && !empty($settings['registrationO
 $cpName = $kompakbimaEvent['registration']['contactPersonName'] ?? 'Bu Fatatik Nuriana';
 $cpPhone = $kompakbimaEvent['registration']['contactPersonPhone'] ?? '081232676118';
 $cpWaUrl = $kompakbimaEvent['registration']['whatsappUrl'] ?? format_whatsapp_url($cpPhone);
-$waGroupUrl = $kompakbimaEvent['registration']['whatsappGroupUrl'] ?? '';
+$waGroupUrl = $isRegistrationActive ? (string)($kompakbimaEvent['registration']['whatsappGroupUrl'] ?? '') : '';
 $waGroupLabel = $kompakbimaEvent['registration']['whatsappGroupLabel'] ?? 'Grup WA KOMPAKBIMA';
 $kompakbimaFee = $kompakbimaEvent['registration']['fee'] ?? 'Rp 30.000 / peserta';
 $kompakbimaJuknisUrl = !empty($kompakbimaEvent['juknis']['pdfUrl']) ? resolve_media_url((string)$kompakbimaEvent['juknis']['pdfUrl']) : '';
@@ -78,6 +78,26 @@ require __DIR__ . '/../layouts/top.php';
           Peserta <strong class="text-th-accent-ink">peringkat 200 besar</strong> hasil tes berhak mendapatkan
           <strong class="text-th-ink">Golden Ticket</strong> yang diumumkan melalui akun masing-masing.
         </p>
+        <?php
+          $partnerName = trim((string)($kompakbimaEvent['partner']['name'] ?? ''));
+          $partnerLogoRaw = trim((string)($kompakbimaEvent['partner']['logoUrl'] ?? ''));
+          $partnerLogoUrl = $partnerLogoRaw !== '' ? resolve_media_url($partnerLogoRaw) : '';
+        ?>
+        <?php if ($partnerName !== '' || $partnerLogoUrl !== ''): ?>
+          <div class="mt-4 pt-4 border-t border-th-border/70 flex flex-wrap items-center gap-3.5">
+            <?php if ($partnerLogoUrl !== ''): ?>
+              <span class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white border border-th-border shadow-sm shrink-0">
+                <img src="<?= e($partnerLogoUrl) ?>" alt="<?= e($partnerName !== '' ? $partnerName : 'Logo Rekanan') ?>" class="h-12 sm:h-14 w-auto max-w-[230px] object-contain" loading="lazy" />
+              </span>
+            <?php endif; ?>
+            <div class="min-w-0">
+              <span class="block text-[10px] font-heading font-bold uppercase tracking-[0.14em] text-th-accent-ink">Rekanan Resmi</span>
+              <?php if ($partnerName !== ''): ?>
+                <p class="text-xs sm:text-sm font-heading font-bold text-th-ink leading-snug mt-0.5"><?= e($partnerName) ?></p>
+              <?php endif; ?>
+            </div>
+          </div>
+        <?php endif; ?>
         <?php if ($kompakbimaJuknisUrl !== ''): ?>
           <div class="mt-4">
             <a href="<?= e($kompakbimaJuknisUrl) ?>" download="<?= e($kompakbimaEvent['juknis']['pdfFileName'] ?? 'Juknis-KOMPAKBIMA.pdf') ?>" target="_blank" rel="noopener noreferrer" class="ux-btn inline-flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 rounded-full bg-th-surface-alt hover:bg-th-hover border border-brand-mint/45 text-xs font-heading font-bold text-th-accent-ink">
@@ -134,7 +154,7 @@ require __DIR__ . '/../layouts/top.php';
           <span>CP <?= e(strtoupper((string)$site['editionLabel'])) ?>: <?= e($site['secretariatContactPerson'] ?? 'Bapak Komari') ?></span>
           <a href="<?= e($site['secretariatWhatsappUrl'] ?? format_whatsapp_url((string)($site['secretariatPhone'] ?? ''))) ?>" target="_blank" rel="noopener noreferrer" class="font-mono text-th-accent-ink underline hover:text-th-ink"><?= e($site['secretariatPhone']) ?></a>
         </span>
-        <?php if ($waGroupUrl !== ''): ?>
+        <?php if ($isRegistrationActive && $waGroupUrl !== ''): ?>
           <a href="<?= e($waGroupUrl) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-mint text-brand-darker font-heading font-bold hover:bg-brand-mintHover">
             <span><?= e($waGroupLabel) ?></span>
           </a>
@@ -143,33 +163,12 @@ require __DIR__ . '/../layouts/top.php';
       <p class="text-[11px] text-th-ink-subtle">Sekretariat: <?= e($site['schoolName']) ?></p>
     </div>
 
-    <?php
-      $partnerName = trim((string)($kompakbimaEvent['partner']['name'] ?? ''));
-      $partnerLogoRaw = trim((string)($kompakbimaEvent['partner']['logoUrl'] ?? ''));
-      $partnerLogoUrl = $partnerLogoRaw !== '' ? resolve_media_url($partnerLogoRaw) : '';
-    ?>
-    <?php if ($partnerName !== '' || $partnerLogoUrl !== ''): ?>
-      <div class="mt-4 pt-4 border-t border-th-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-ink-muted">Rekanan Resmi:</span>
-          <?php if ($partnerLogoUrl !== ''): ?>
-            <span class="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-white border border-th-border shadow-sm">
-              <img src="<?= e($partnerLogoUrl) ?>" alt="<?= e($partnerName !== '' ? $partnerName : 'Logo Rekanan') ?>" class="h-7 sm:h-8 w-auto max-w-[160px] object-contain" loading="lazy" />
-            </span>
-          <?php endif; ?>
-          <?php if ($partnerName !== ''): ?>
-            <span class="text-xs sm:text-sm font-heading font-bold text-th-ink"><?= e($partnerName) ?></span>
-          <?php endif; ?>
-        </div>
-      </div>
-    <?php endif; ?>
-
     <?php if (!$isRegistrationActive): ?>
       <div class="mt-5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/40 px-4 py-3 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5">
         <svg class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
         <span>
           <?php if ($regStatus === 'upcoming'): ?>
-            Pendaftaran peserta baru akan <strong>segera dibuka (Coming Soon)</strong> oleh panitia.
+            <strong>Pendaftaran Segera Dibuka</strong>
           <?php else: ?>
             Pendaftaran peserta baru sedang <strong>ditutup oleh panitia</strong>. Peserta/Koordinator yang sudah terdaftar tetap dapat login ke portal.
           <?php endif; ?>
@@ -254,7 +253,7 @@ require __DIR__ . '/../layouts/top.php';
       <?php else: ?>
         <div class="mt-6 pt-5 border-t border-th-border text-center">
           <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">
-            Pendaftaran peserta baru saat ini <?= $regStatus === 'upcoming' ? 'segera dibuka (Coming Soon)' : 'ditutup' ?>.
+            <?= $regStatus === 'upcoming' ? 'Pendaftaran Segera Dibuka.' : 'Pendaftaran peserta baru saat ini ditutup.' ?>
           </p>
         </div>
       <?php endif; ?>

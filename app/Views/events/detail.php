@@ -16,7 +16,7 @@ $isJuknisPending = isset($event['juknis']['isJuknisReady']) && $event['juknis'][
 $regMeta = get_registration_status_meta($event);
 $execMeta = get_execution_status_meta($event);
 $isRegOpen = (bool)$regMeta['isOpen'];
-$hasWaGroup = !empty($event['registration']['whatsappGroupUrl']);
+$hasWaGroup = $isRegOpen && !empty($event['registration']['whatsappGroupUrl']);
 
 require __DIR__ . '/../layouts/top.php';
 ?>
@@ -69,16 +69,18 @@ require __DIR__ . '/../layouts/top.php';
             $evPartnerLogoUrl = $evPartnerLogoRaw !== '' ? resolve_media_url($evPartnerLogoRaw) : '';
           ?>
           <?php if ($evPartnerName !== '' || $evPartnerLogoUrl !== ''): ?>
-            <div class="mt-4 inline-flex flex-wrap items-center gap-3 px-3.5 py-2 rounded-xl bg-th-surface-alt/75 border border-th-border">
-              <span class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-ink-muted">Rekanan Resmi:</span>
+            <div class="mt-4 pt-4 border-t border-th-border/70 flex flex-wrap items-center gap-3.5 max-w-2xl">
               <?php if ($evPartnerLogoUrl !== ''): ?>
-                <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white border border-th-border shadow-xs">
-                  <img src="<?= e($evPartnerLogoUrl) ?>" alt="<?= e($evPartnerName !== '' ? $evPartnerName : 'Logo Rekanan') ?>" class="h-6 w-auto max-w-[130px] object-contain" loading="lazy" />
+                <span class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white border border-th-border shadow-sm shrink-0">
+                  <img src="<?= e($evPartnerLogoUrl) ?>" alt="<?= e($evPartnerName !== '' ? $evPartnerName : 'Logo Rekanan') ?>" class="h-12 sm:h-14 w-auto max-w-[230px] object-contain" loading="lazy" />
                 </span>
               <?php endif; ?>
-              <?php if ($evPartnerName !== ''): ?>
-                <span class="text-xs font-heading font-bold text-th-ink"><?= e($evPartnerName) ?></span>
-              <?php endif; ?>
+              <div class="min-w-0">
+                <span class="block text-[10px] font-heading font-bold uppercase tracking-[0.14em] text-th-accent-ink">Rekanan Resmi</span>
+                <?php if ($evPartnerName !== ''): ?>
+                  <p class="text-xs sm:text-sm font-heading font-bold text-th-ink leading-snug mt-0.5"><?= e($evPartnerName) ?></p>
+                <?php endif; ?>
+              </div>
             </div>
           <?php endif; ?>
         </div>
@@ -360,7 +362,7 @@ require __DIR__ . '/../layouts/top.php';
         <?php endif; ?>
 
         <div class="mt-5 pt-5 border-t border-th-border">
-          <p class="text-xs font-heading font-bold text-th-ink/80 uppercase tracking-wider mb-2">Narahubung &amp; Grup WhatsApp</p>
+          <p class="text-xs font-heading font-bold text-th-ink/80 uppercase tracking-wider mb-2">Narahubung<?= $hasWaGroup ? ' &amp; Grup WhatsApp' : '' ?></p>
           <p class="text-sm font-semibold text-th-ink"><?= e($event['registration']['contactPersonName']) ?></p>
           <p class="text-xs text-th-ink-muted tabular-nums mb-3">WhatsApp: <?= e($event['registration']['contactPersonPhone']) ?></p>
           <div class="flex flex-wrap gap-2">

@@ -107,6 +107,7 @@
   }
 
   var cachedLogoPromise = null;
+  var cachedPartnerLogoPromise = null;
 
   function loadCircularLogoDataUrl() {
     if (cachedLogoPromise) return cachedLogoPromise;
@@ -135,9 +136,58 @@
         }
       };
       img.onerror = function () { resolve(null); };
-      img.src = apiUrl('/assets/images/logo-milad-31.png');
+      img.src = apiUrl('/assets/images/favicon.png');
     });
     return cachedLogoPromise;
+  }
+
+  function loadPartnerLogoInfo() {
+    if (cachedPartnerLogoPromise) return cachedPartnerLogoPromise;
+    var portalMeta = global.KOMPAKBIMA_PORTAL_META || {};
+    var proxyUrl = (portalMeta.partnerLogoProxyUrl || '').trim();
+    var partnerName = (portalMeta.partnerName || '').trim();
+    if (!portalMeta.hasPartnerLogo && !proxyUrl) {
+      return Promise.resolve(null);
+    }
+    var srcUrl = proxyUrl || apiUrl('/api/kompakbima/partner-logo');
+    cachedPartnerLogoPromise = new Promise(function (resolve) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var natW = img.naturalWidth || 1;
+          var natH = img.naturalHeight || 1;
+          var maxDim = 480;
+          var scale = Math.min(1, maxDim / Math.max(natW, natH));
+          var w = Math.max(1, Math.round(natW * scale));
+          var h = Math.max(1, Math.round(natH * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(null);
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve({
+            dataUrl: canvas.toDataURL('image/png'),
+            width: w,
+            height: h,
+            name: partnerName
+          });
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = srcUrl;
+    });
+    return cachedPartnerLogoPromise;
+  }
+
+  function fitBoxDimensions(imgW, imgH, maxW, maxH) {
+    if (!imgW || !imgH) return { w: maxW, h: maxH };
+    var ratio = Math.min(maxW / imgW, maxH / imgH);
+    return { w: imgW * ratio, h: imgH * ratio };
   }
 
   function generateQrDataUrl(text) {
@@ -171,7 +221,7 @@
     }
   }
 
-  function drawDocumentHeader(doc, title, subtitle, logoDataUrl) {
+  function drawDocumentHeader(doc, title, subtitle, logoDataUrl, partnerLogo) {
     doc.setFillColor(30, 19, 56);
     doc.rect(0, 0, 210, 34, 'F');
     doc.setFillColor(40, 208, 138);
@@ -182,19 +232,38 @@
       doc.addImage(logoDataUrl, 'PNG', 14, 5, 24, 24);
     }
 
+    var hasPartnerBadge = Boolean(partnerLogo && partnerLogo.dataUrl);
+    var maxTextW = hasPartnerBadge ? (156 - textStartX) : (196 - textStartX);
+
+    if (hasPartnerBadge) {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(160, 5.5, 36, 23, 2.2, 2.2, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.2);
+      doc.setTextColor(90, 76, 124);
+      doc.text('REKANAN RESMI', 178, 9.6, { align: 'center' });
+
+      var fitted = fitBoxDimensions(partnerLogo.width, partnerLogo.height, 31.5, 14.5);
+      var drawX = 160 + (36 - fitted.w) / 2;
+      var drawY = 11 + (15.8 - fitted.h) / 2;
+      doc.addImage(partnerLogo.dataUrl, 'PNG', drawX, drawY, fitted.w, fitted.h);
+    }
+
     doc.setTextColor(40, 208, 138);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.text('MILAD KE-31 MTs NEGERI 6 TULUNGAGUNG · KOMPAKBIMA 2027', textStartX, 11.5);
+    doc.setFontSize(hasPartnerBadge ? 7.8 : 8.5);
+    doc.text('MILAD KE-31 MTsN 6 TULUNGAGUNG · KOMPAKBIMA 2027', textStartX, 11.2);
 
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(14.5);
-    doc.text(title, textStartX, 20.5);
+    doc.setFontSize(hasPartnerBadge ? 12.2 : 14.5);
+    var titleLines = doc.splitTextToSize(title, maxTextW);
+    doc.text(titleLines[0] || title, textStartX, 19.8);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(hasPartnerBadge ? 7.6 : 8.5);
     doc.setTextColor(210, 205, 230);
-    doc.text(subtitle, textStartX, 28);
+    var subLines = doc.splitTextToSize(subtitle, maxTextW);
+    doc.text(subLines.slice(0, 2), textStartX, 26.8);
   }
 
   function drawRow(doc, label, value, y) {
@@ -210,12 +279,13 @@
     return y + Math.max(7, lines.length * 5.2 + 1.5);
   }
 
-  function drawCoordinatorCredentialPage(doc, header, totalParticipants, pageLabel, logoDataUrl) {
+  function drawCoordinatorCredentialPage(doc, header, totalParticipants, pageLabel, logoDataUrl, partnerLogo) {
     drawDocumentHeader(
       doc,
       'KREDENSIAL LOGIN GURU PENANGGUNG JAWAB',
       'Pendaftaran Kolektif Sekolah · Portal KOMPAKBIMA MILAD Ke-31 MTsN 6 Tulungagung',
-      logoDataUrl
+      logoDataUrl,
+      partnerLogo
     );
 
     var y = 50;
@@ -274,9 +344,11 @@
 
   async function downloadCoordinatorCredentialPdf(header, totalParticipants, fileName) {
     var JsPDF = getJsPdf();
-    var logoDataUrl = await loadCircularLogoDataUrl();
+    var assets = await Promise.all([loadCircularLogoDataUrl(), loadPartnerLogoInfo()]);
+    var logoDataUrl = assets[0];
+    var partnerLogo = assets[1];
     var doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    drawCoordinatorCredentialPage(doc, header, totalParticipants, 'Halaman 1/1', logoDataUrl);
+    drawCoordinatorCredentialPage(doc, header, totalParticipants, 'Halaman 1/1', logoDataUrl, partnerLogo);
     var safeSchool = (header.asalSekolah || 'Sekolah').replace(/[^a-zA-Z0-9]/g, '_');
     doc.save(fileName || ('Kredensial-Koordinator-KOMPAKBIMA-' + safeSchool + '.pdf'));
   }
@@ -284,7 +356,9 @@
   async function downloadRegistrationProofPdf(items, fileName, collectiveHeader) {
     if (!items || items.length === 0) return;
     var JsPDF = getJsPdf();
-    var logoDataUrl = await loadCircularLogoDataUrl();
+    var assets = await Promise.all([loadCircularLogoDataUrl(), loadPartnerLogoInfo()]);
+    var logoDataUrl = assets[0];
+    var partnerLogo = assets[1];
     var doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     var hasCoordPage = Boolean(collectiveHeader);
     var totalPages = hasCoordPage ? items.length + 1 : items.length;
@@ -295,7 +369,7 @@
     var waQrDataUrl = waGroupUrl ? generateQrDataUrl(waGroupUrl) : null;
 
     if (collectiveHeader) {
-      drawCoordinatorCredentialPage(doc, collectiveHeader, items.length, 'Halaman 1/' + totalPages, logoDataUrl);
+      drawCoordinatorCredentialPage(doc, collectiveHeader, items.length, 'Halaman 1/' + totalPages, logoDataUrl, partnerLogo);
     }
 
     items.forEach(function (item, index) {
@@ -307,7 +381,8 @@
         doc,
         'BUKTI PENDAFTARAN PESERTA KOMPAKBIMA',
         'Jl. Raya Dahlia No. 36, Karangrejo, Tulungagung · Mapel: B. Indonesia, IPA, Matematika, Agama',
-        logoDataUrl
+        logoDataUrl,
+        partnerLogo
       );
 
       var y = 46;
@@ -451,7 +526,11 @@
       throw new Error('Nomor Tes baru dapat diunduh setelah Bukti Pembayaran diunggah.');
     }
     var JsPDF = getJsPdf();
-    var logoDataUrl = await loadCircularLogoDataUrl();
+    var assets = await Promise.all([loadCircularLogoDataUrl(), loadPartnerLogoInfo()]);
+    var logoDataUrl = assets[0];
+    var partnerLogo = assets[1];
+    var portalMeta = global.KOMPAKBIMA_PORTAL_META || {};
+    var partnerName = (partnerLogo && partnerLogo.name) || (portalMeta.partnerName || '').trim();
     var doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
     eligible.forEach(function (p, index) {
@@ -460,7 +539,8 @@
         doc,
         'KARTU & NOMOR TES PESERTA KOMPAKBIMA',
         'Tes Pelaksanaan: Minggu, 24 Januari 2027 · Bahasa Indonesia, IPA, Matematika, Pendidikan Agama',
-        logoDataUrl
+        logoDataUrl,
+        partnerLogo
       );
 
       var y = 48;
@@ -499,6 +579,45 @@
       doc.text('1. Kredensial Tes (Username Tes & Password Tes) terpisah dari akun login Portal Pendaftaran.', 16, y + 6);
       doc.text('2. Mata pelajaran yang diujikan: Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama.', 16, y + 11.5);
       doc.text('3. Peringkat 200 besar hasil kompetisi berhak mendapatkan Golden Ticket (diumumkan melalui akun masing-masing).', 16, y + 17);
+
+      if ((partnerLogo && partnerLogo.dataUrl) || partnerName) {
+        var boxY = y + 25;
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(14, boxY, 182, 24, 2, 2, 'FD');
+
+        var textX = 18;
+        if (partnerLogo && partnerLogo.dataUrl) {
+          var fittedBody = fitBoxDimensions(partnerLogo.width, partnerLogo.height, 44, 16);
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(18, boxY + 3, 48, 18, 1.5, 1.5, 'FD');
+          doc.addImage(
+            partnerLogo.dataUrl,
+            'PNG',
+            18 + (48 - fittedBody.w) / 2,
+            boxY + 3 + (18 - fittedBody.h) / 2,
+            fittedBody.w,
+            fittedBody.h
+          );
+          textX = 72;
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.setTextColor(12, 133, 84);
+        doc.text('REKANAN RESMI KOMPAKBIMA', textX, boxY + 9.5);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(30, 19, 56);
+        doc.text(partnerName || 'Mitra Resmi Penyelenggaraan KOMPAKBIMA', textX, boxY + 15.5);
+      }
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(107, 114, 128);
+      doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' · Halaman ' + (index + 1) + '/' + eligible.length, 16, 286);
     });
 
     doc.save(fileName);

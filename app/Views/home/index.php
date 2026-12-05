@@ -75,26 +75,51 @@ require __DIR__ . '/../layouts/top.php';
   </div>
 
   <!-- Row 1: 3 Columns -->
+  <?php
+    $topRowHasPartner = false;
+    foreach ($topRowEvents as $_ev) {
+        if (trim((string)($_ev['partner']['logoUrl'] ?? '')) !== '') {
+            $topRowHasPartner = true;
+            break;
+        }
+    }
+  ?>
   <div class="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
     <?php foreach ($topRowEvents as $rowIdx => $ev): ?>
       <?php
         $regMeta = get_registration_status_meta($ev);
         $execMeta = get_execution_status_meta($ev);
+        $pName = trim((string)($ev['partner']['name'] ?? ''));
+        $pLogoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
+        $pLogoUrl = $pLogoRaw !== '' ? resolve_media_url($pLogoRaw) : '';
       ?>
       <div data-reveal="pending" data-reveal-delay="<?= (int)($rowIdx * 55) ?>" class="ux-card flex flex-col justify-between h-full group rounded-2xl p-6 bg-th-surface/80 dark:bg-th-surface/55 border border-th-border hover:border-brand-mint/50 shadow-sm dark:shadow-none hover:shadow-lg hover:shadow-brand-mint/10 hover:bg-th-surface">
-        <a href="<?= e(app_url($ev['routePath'])) ?>" class="grid grid-rows-[auto_auto_minmax(3.8rem,auto)_auto_1fr] items-center text-center w-full flex-1 pb-4">
+        <a href="<?= e(app_url($ev['routePath'])) ?>" class="grid <?= $topRowHasPartner ? 'grid-rows-[auto_minmax(2.25rem,auto)_minmax(3.8rem,auto)_auto_auto_1fr]' : 'grid-rows-[auto_minmax(2.25rem,auto)_minmax(3.8rem,auto)_auto_1fr]' ?> items-center text-center w-full flex-1 pb-4">
           <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 flex items-center justify-center text-th-ink group-hover:text-th-accent-ink transition-colors duration-200">
             <?= render_event_icon($ev['iconKey'], 'w-14 h-14 sm:w-16 sm:h-16') ?>
           </div>
-          <p class="text-xs text-th-accent-ink font-heading font-semibold tracking-wide mb-1.5">
-            <?= e($ev['level'] . ' · ' . $ev['format']) ?>
-          </p>
+          <div class="flex items-center justify-center mb-1.5 w-full">
+            <p class="text-xs text-th-accent-ink font-heading font-semibold tracking-wide leading-snug">
+              <?= e($ev['level'] . ' · ' . $ev['format']) ?>
+            </p>
+          </div>
           <div class="flex items-center justify-center mb-2.5 w-full px-1">
             <h2 class="font-heading font-bold text-lg text-th-ink tracking-tight group-hover:text-th-accent-ink transition-colors line-clamp-2 leading-snug">
               <?= e($ev['title']) ?>
             </h2>
           </div>
-          <div class="flex flex-wrap items-center justify-center gap-1.5 mb-3">
+          <?php if ($topRowHasPartner): ?>
+            <?php if ($pLogoUrl !== ''): ?>
+              <div class="h-[52px] mb-2.5 flex items-center justify-center w-full">
+                <span class="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-white border border-th-border shadow-sm">
+                  <img src="<?= e($pLogoUrl) ?>" alt="<?= e($pName !== '' ? $pName : 'Logo Rekanan') ?>" class="h-8 sm:h-9 w-auto max-w-[175px] object-contain" loading="lazy" />
+                </span>
+              </div>
+            <?php else: ?>
+              <div class="hidden md:flex md:h-[52px] md:mb-2.5 w-full" aria-hidden="true"></div>
+            <?php endif; ?>
+          <?php endif; ?>
+          <div class="min-h-[1.75rem] flex flex-wrap items-center justify-center gap-1.5 mb-3">
             <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-heading font-bold <?= e($regMeta['badgeClass']) ?>">
               <?= e($regMeta['label']) ?>
             </span>
@@ -104,35 +129,17 @@ require __DIR__ . '/../layouts/top.php';
               </span>
             <?php endif; ?>
           </div>
-          <p class="text-[13px] text-th-ink-muted leading-[1.7] max-w-[290px] mx-auto">
+          <p class="self-start text-[13px] text-th-ink-muted leading-[1.7] max-w-[290px] mx-auto w-full">
             <?= e($ev['summary']) ?>
           </p>
         </a>
-        <div class="pt-3 border-t border-th-border/40 text-center shrink-0 space-y-2.5">
+        <div class="pt-3 border-t border-th-border/40 text-center shrink-0">
           <a href="<?= e(app_url($ev['routePath'])) ?>" class="inline-flex items-center justify-center gap-2.5 text-xs font-heading font-bold tracking-wide text-th-ink/85 hover:text-th-accent-ink transition-colors">
             <span><?= !empty($ev['isStandalonePortal']) ? 'Buka Portal KOMPAKBIMA' : 'Juknis, Brosur & Daftar' ?></span>
             <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-th-surface-alt border border-th-border text-th-ink/90 group-hover:bg-brand-mint group-hover:border-brand-mint group-hover:text-brand-darker transition-colors duration-200">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
             </span>
           </a>
-          <?php
-            $pName = trim((string)($ev['partner']['name'] ?? ''));
-            $pLogoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
-            $pLogoUrl = $pLogoRaw !== '' ? resolve_media_url($pLogoRaw) : '';
-          ?>
-          <?php if ($pName !== '' || $pLogoUrl !== ''): ?>
-            <div class="pt-2 border-t border-th-border/30 flex flex-wrap items-center justify-center gap-2">
-              <span class="text-[10px] font-heading font-semibold uppercase tracking-wider text-th-ink-subtle">Rekanan:</span>
-              <?php if ($pLogoUrl !== ''): ?>
-                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-white border border-th-border">
-                  <img src="<?= e($pLogoUrl) ?>" alt="<?= e($pName !== '' ? $pName : 'Logo Rekanan') ?>" class="h-4 w-auto max-w-[90px] object-contain" loading="lazy" />
-                </span>
-              <?php endif; ?>
-              <?php if ($pName !== ''): ?>
-                <span class="text-[10px] font-heading font-bold text-th-ink-muted leading-tight"><?= e($pName) ?></span>
-              <?php endif; ?>
-            </div>
-          <?php endif; ?>
         </div>
       </div>
     <?php endforeach; ?>
@@ -140,26 +147,51 @@ require __DIR__ . '/../layouts/top.php';
 
   <!-- Row 2+ -->
   <?php if (count($bottomRowEvents) > 0): ?>
+    <?php
+      $bottomRowHasPartner = false;
+      foreach ($bottomRowEvents as $_ev) {
+          if (trim((string)($_ev['partner']['logoUrl'] ?? '')) !== '') {
+              $bottomRowHasPartner = true;
+              break;
+          }
+      }
+    ?>
     <div class="grid grid-cols-1 <?= count($bottomRowEvents) === 2 ? 'md:grid-cols-2 max-w-3xl' : 'md:grid-cols-3 max-w-5xl' ?> gap-5 sm:gap-6 mx-auto mt-5 sm:mt-6 items-stretch">
       <?php foreach ($bottomRowEvents as $rowIdx => $ev): ?>
         <?php
           $regMeta = get_registration_status_meta($ev);
           $execMeta = get_execution_status_meta($ev);
+          $pName = trim((string)($ev['partner']['name'] ?? ''));
+          $pLogoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
+          $pLogoUrl = $pLogoRaw !== '' ? resolve_media_url($pLogoRaw) : '';
         ?>
         <div data-reveal="pending" data-reveal-delay="<?= (int)($rowIdx * 55) ?>" class="ux-card flex flex-col justify-between h-full group rounded-2xl p-6 bg-th-surface/80 dark:bg-th-surface/55 border border-th-border hover:border-brand-mint/50 shadow-sm dark:shadow-none hover:shadow-lg hover:shadow-brand-mint/10 hover:bg-th-surface">
-          <a href="<?= e(app_url($ev['routePath'])) ?>" class="grid grid-rows-[auto_auto_minmax(3.8rem,auto)_auto_1fr] items-center text-center w-full flex-1 pb-4">
+          <a href="<?= e(app_url($ev['routePath'])) ?>" class="grid <?= $bottomRowHasPartner ? 'grid-rows-[auto_minmax(2.25rem,auto)_minmax(3.8rem,auto)_auto_auto_1fr]' : 'grid-rows-[auto_minmax(2.25rem,auto)_minmax(3.8rem,auto)_auto_1fr]' ?> items-center text-center w-full flex-1 pb-4">
             <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 flex items-center justify-center text-th-ink group-hover:text-th-accent-ink transition-colors duration-200">
               <?= render_event_icon($ev['iconKey'], 'w-14 h-14 sm:w-16 sm:h-16') ?>
             </div>
-            <p class="text-xs text-th-accent-ink font-heading font-semibold tracking-wide mb-1.5">
-              <?= e($ev['level'] . ' · ' . $ev['format']) ?>
-            </p>
+            <div class="flex items-center justify-center mb-1.5 w-full">
+              <p class="text-xs text-th-accent-ink font-heading font-semibold tracking-wide leading-snug">
+                <?= e($ev['level'] . ' · ' . $ev['format']) ?>
+              </p>
+            </div>
             <div class="flex items-center justify-center mb-2.5 w-full px-1">
               <h2 class="font-heading font-bold text-lg text-th-ink tracking-tight group-hover:text-th-accent-ink transition-colors line-clamp-2 leading-snug">
                 <?= e($ev['title']) ?>
               </h2>
             </div>
-            <div class="flex flex-wrap items-center justify-center gap-1.5 mb-3">
+            <?php if ($bottomRowHasPartner): ?>
+              <?php if ($pLogoUrl !== ''): ?>
+                <div class="h-[52px] mb-2.5 flex items-center justify-center w-full">
+                  <span class="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-white border border-th-border shadow-sm">
+                    <img src="<?= e($pLogoUrl) ?>" alt="<?= e($pName !== '' ? $pName : 'Logo Rekanan') ?>" class="h-8 sm:h-9 w-auto max-w-[175px] object-contain" loading="lazy" />
+                  </span>
+                </div>
+              <?php else: ?>
+                <div class="hidden md:flex md:h-[52px] md:mb-2.5 w-full" aria-hidden="true"></div>
+              <?php endif; ?>
+            <?php endif; ?>
+            <div class="min-h-[1.75rem] flex flex-wrap items-center justify-center gap-1.5 mb-3">
               <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-heading font-bold <?= e($regMeta['badgeClass']) ?>">
                 <?= e($regMeta['label']) ?>
               </span>
@@ -169,35 +201,17 @@ require __DIR__ . '/../layouts/top.php';
                 </span>
               <?php endif; ?>
             </div>
-            <p class="text-[13px] text-th-ink-muted leading-[1.7] max-w-[290px] mx-auto">
+            <p class="self-start text-[13px] text-th-ink-muted leading-[1.7] max-w-[290px] mx-auto w-full">
               <?= e($ev['summary']) ?>
             </p>
           </a>
-          <div class="pt-3 border-t border-th-border/40 text-center shrink-0 space-y-2.5">
+          <div class="pt-3 border-t border-th-border/40 text-center shrink-0">
             <a href="<?= e(app_url($ev['routePath'])) ?>" class="inline-flex items-center justify-center gap-2.5 text-xs font-heading font-bold tracking-wide text-th-ink/85 hover:text-th-accent-ink transition-colors">
               <span><?= !empty($ev['isStandalonePortal']) ? 'Buka Portal KOMPAKBIMA' : 'Juknis, Brosur & Daftar' ?></span>
               <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-th-surface-alt border border-th-border text-th-ink/90 group-hover:bg-brand-mint group-hover:border-brand-mint group-hover:text-brand-darker transition-colors duration-200">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </span>
             </a>
-            <?php
-              $pName = trim((string)($ev['partner']['name'] ?? ''));
-              $pLogoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
-              $pLogoUrl = $pLogoRaw !== '' ? resolve_media_url($pLogoRaw) : '';
-            ?>
-            <?php if ($pName !== '' || $pLogoUrl !== ''): ?>
-              <div class="pt-2 border-t border-th-border/30 flex flex-wrap items-center justify-center gap-2">
-                <span class="text-[10px] font-heading font-semibold uppercase tracking-wider text-th-ink-subtle">Rekanan:</span>
-                <?php if ($pLogoUrl !== ''): ?>
-                  <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-white border border-th-border">
-                    <img src="<?= e($pLogoUrl) ?>" alt="<?= e($pName !== '' ? $pName : 'Logo Rekanan') ?>" class="h-4 w-auto max-w-[90px] object-contain" loading="lazy" />
-                  </span>
-                <?php endif; ?>
-                <?php if ($pName !== ''): ?>
-                  <span class="text-[10px] font-heading font-bold text-th-ink-muted leading-tight"><?= e($pName) ?></span>
-                <?php endif; ?>
-              </div>
-            <?php endif; ?>
           </div>
         </div>
       <?php endforeach; ?>

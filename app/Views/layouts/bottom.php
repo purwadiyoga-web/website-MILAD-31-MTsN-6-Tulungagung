@@ -12,8 +12,8 @@ $hideFooter = $hideFooter ?? false;
     <?php if (empty($hideFooter)): ?>
     <footer id="kontak" class="no-print relative z-10 border-t border-th-border bg-th-surface-alt/80 pt-12 pb-8 px-4 sm:px-8">
       <div class="max-w-5xl mx-auto">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 pb-10 border-b border-th-border">
-          <div class="md:col-span-5 min-w-0">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-6 lg:gap-8 pb-10 border-b border-th-border">
+          <div class="md:col-span-4 min-w-0">
             <h4 class="font-heading font-extrabold text-sm text-th-ink tracking-wide mb-3">
               <?= e($site['eventName']) ?>
             </h4>
@@ -50,7 +50,7 @@ $hideFooter = $hideFooter ?? false;
             </ul>
           </div>
 
-          <div class="md:col-span-3 min-w-0">
+          <div class="md:col-span-4 min-w-0">
             <h4 class="font-heading font-bold text-xs uppercase tracking-wider text-th-ink/90 mb-3">
               Sekretariat Panitia
             </h4>
@@ -65,11 +65,9 @@ $hideFooter = $hideFooter ?? false;
                 $officialWebLabel = preg_replace('#^https?://#i', '', rtrim($officialWebUrl, '/')) ?: 'mtsn6tulungagung.sch.id';
               ?>
               <?php if ($officialWebUrl !== ''): ?>
-                <p class="break-all">
+                <p class="text-[13px] md:text-xs lg:text-[13.5px] whitespace-nowrap">
                   Website Resmi:
-                  <a href="<?= e($officialWebUrl) ?>" target="_blank" rel="noopener noreferrer" class="text-th-accent-ink hover:underline font-semibold">
-                    <?= e($officialWebLabel) ?>
-                  </a>
+                  <a href="<?= e($officialWebUrl) ?>" target="_blank" rel="noopener noreferrer" class="text-th-accent-ink hover:underline font-semibold whitespace-nowrap"><?= e($officialWebLabel) ?></a>
                 </p>
               <?php endif; ?>
             </address>

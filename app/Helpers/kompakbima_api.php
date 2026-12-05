@@ -23,6 +23,153 @@ function handle_kompakbima_api(string $method, string $path, KompakbimaModel $re
         json_response($settings);
     }
 
+    // GET|HEAD /api/kompakbima/partner-logo
+    if (in_array($method, ['GET', 'HEAD'], true) && $path === '/api/kompakbima/partner-logo') {
+        $ev = function_exists('get_event_by_slug') ? get_event_by_slug('kompakbima', true) : null;
+        $logoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
+        if ($logoRaw === '') {
+            http_response_code(404);
+            exit;
+        }
+        $allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+        if (!preg_match('#^https?://#i', $logoRaw)) {
+            $rel = ltrim($logoRaw, '/');
+            if (!str_starts_with($rel, 'assets/') || str_contains($rel, '..') || str_contains($rel, '\\')) {
+                http_response_code(404);
+                exit;
+            }
+            $assetsRoot = realpath(BASE_DIR . '/assets');
+            $candidate = realpath(BASE_DIR . '/' . $rel);
+            if ($assetsRoot === false || $candidate === false || !str_starts_with($candidate, $assetsRoot . DIRECTORY_SEPARATOR) || !is_file($candidate)) {
+                http_response_code(404);
+                exit;
+            }
+            $bytes = file_get_contents($candidate);
+            $info = is_string($bytes) ? @getimagesizefromstring($bytes) : false;
+            $mime = is_array($info) ? ($info['mime'] ?? '') : '';
+            if (!is_string($bytes) || !in_array($mime, $allowedMimes, true)) {
+                http_response_code(415);
+                exit;
+            }
+            header('Content-Type: ' . $mime);
+            header('Content-Length: ' . strlen($bytes));
+            header('Cache-Control: public, max-age=300');
+            if ($method !== 'HEAD') {
+                echo $bytes;
+            }
+            exit;
+        }
+
+        if (!validate_safe_http_url($logoRaw)) {
+            http_response_code(400);
+            exit;
+        }
+
+        $cacheMetaFile = STORAGE_DIR . '/partner-logo-cache.json';
+        $cacheBinFile = STORAGE_DIR . '/partner-logo-cache.bin';
+        $staleMatch = null;
+        if (is_file($cacheMetaFile) && is_file($cacheBinFile)) {
+            $meta = json_decode((string)file_get_contents($cacheMetaFile), true);
+            if (is_array($meta) && ($meta['url'] ?? '') === $logoRaw && in_array($meta['mime'] ?? '', $allowedMimes, true)) {
+                $cachedBytes = file_get_contents($cacheBinFile);
+                if (is_string($cachedBytes) && $cachedBytes !== '') {
+                    $staleMatch = ['mime' => (string)$meta['mime'], 'bytes' => $cachedBytes];
+                    if ((time() - (int)($meta['ts'] ?? 0)) < 3600) {
+                        header('Content-Type: ' . $staleMatch['mime']);
+                        header('Content-Length: ' . strlen($staleMatch['bytes']));
+                        header('Cache-Control: public, max-age=300');
+                        if ($method !== 'HEAD') {
+                            echo $staleMatch['bytes'];
+                        }
+                        exit;
+                    }
+                }
+            }
+        }
+
+        $host = strtolower((string)(parse_url($logoRaw, PHP_URL_HOST) ?? ''));
+        $hostBlocked = ($host === '' || $host === 'localhost' || str_ends_with($host, '.local'));
+        if (!$hostBlocked) {
+            $ips = @gethostbynamel($host);
+            if (is_array($ips)) {
+                foreach ($ips as $ip) {
+                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                        $hostBlocked = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $bytes = false;
+        if (!$hostBlocked) {
+            if (function_exists('curl_init')) {
+                $ch = curl_init($logoRaw);
+                if ($ch !== false) {
+                    curl_setopt_array($ch, [
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_FOLLOWLOCATION => false,
+                        CURLOPT_TIMEOUT => 6,
+                        CURLOPT_CONNECTTIMEOUT => 4,
+                        CURLOPT_USERAGENT => 'KOMPAKBIMA-Portal/1.0',
+                        CURLOPT_MAXFILESIZE => 3145728,
+                    ]);
+                    $res = curl_exec($ch);
+                    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    curl_close($ch);
+                    if (is_string($res) && $code >= 200 && $code < 300) {
+                        $bytes = $res;
+                    }
+                }
+            } elseif (ini_get('allow_url_fopen')) {
+                $ctx = stream_context_create([
+                    'http' => [
+                        'method' => 'GET',
+                        'timeout' => 6,
+                        'follow_location' => 0,
+                        'header' => "User-Agent: KOMPAKBIMA-Portal/1.0\r\n",
+                    ],
+                ]);
+                $res = @file_get_contents($logoRaw, false, $ctx, 0, 3145729);
+                if (is_string($res) && strlen($res) <= 3145728) {
+                    $bytes = $res;
+                }
+            }
+        }
+
+        if (!is_string($bytes) || $bytes === '' || strlen($bytes) > 3145728) {
+            if ($staleMatch !== null) {
+                header('Content-Type: ' . $staleMatch['mime']);
+                header('Content-Length: ' . strlen($staleMatch['bytes']));
+                header('Cache-Control: public, max-age=300');
+                if ($method !== 'HEAD') {
+                    echo $staleMatch['bytes'];
+                }
+                exit;
+            }
+            http_response_code($hostBlocked ? 403 : 502);
+            exit;
+        }
+        $info = @getimagesizefromstring($bytes);
+        $mime = is_array($info) ? ($info['mime'] ?? '') : '';
+        if (!in_array($mime, $allowedMimes, true)) {
+            http_response_code(415);
+            exit;
+        }
+        if (is_dir(STORAGE_DIR)) {
+            @file_put_contents($cacheBinFile, $bytes, LOCK_EX);
+            @file_put_contents($cacheMetaFile, json_encode(['url' => $logoRaw, 'mime' => $mime, 'ts' => time()]), LOCK_EX);
+        }
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . strlen($bytes));
+        header('Cache-Control: public, max-age=300');
+        if ($method !== 'HEAD') {
+            echo $bytes;
+        }
+        exit;
+    }
+
     // POST /api/kompakbima/register/mandiri
     if ($method === 'POST' && $path === '/api/kompakbima/register/mandiri') {
         $settings = $repo->getSettings();

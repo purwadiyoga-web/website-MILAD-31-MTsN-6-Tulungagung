@@ -3,5 +3,6 @@
 .env*
 !.env.example
 storage/*.json
+storage/*.bin
 storage/*.lock
 storage/.credential.key

@@ -218,9 +218,18 @@ $faviconUrl = resolve_media_url($faviconRaw);
     <?php if ($loadKompakbimaLibs): ?>
       <?php
         $kpbMetaEv = function_exists('get_event_by_slug') ? get_event_by_slug('kompakbima', true) : null;
+        $kpbRegOpen = is_array($kpbMetaEv) && (($kpbMetaEv['registrationStatus'] ?? '') === 'open');
+        if (isset($repo) && is_object($repo) && method_exists($repo, 'getSettings')) {
+            $kpbSettingsMeta = $repo->getSettings();
+            $kpbRegOpen = $kpbRegOpen && !empty($kpbSettingsMeta['registrationOpen']);
+        }
+        $kpbPartnerLogoRaw = trim((string)($kpbMetaEv['partner']['logoUrl'] ?? ''));
         $kpbPortalMeta = [
-            'whatsappGroupUrl' => (string)($kpbMetaEv['registration']['whatsappGroupUrl'] ?? ''),
+            'whatsappGroupUrl' => $kpbRegOpen ? (string)($kpbMetaEv['registration']['whatsappGroupUrl'] ?? '') : '',
             'whatsappGroupLabel' => (string)($kpbMetaEv['registration']['whatsappGroupLabel'] ?? 'Grup WA Info KOMPAKBIMA'),
+            'partnerName' => trim((string)($kpbMetaEv['partner']['name'] ?? '')),
+            'hasPartnerLogo' => $kpbPartnerLogoRaw !== '',
+            'partnerLogoProxyUrl' => $kpbPartnerLogoRaw !== '' ? asset_url('api/kompakbima/partner-logo') : '',
         ];
       ?>
       <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>

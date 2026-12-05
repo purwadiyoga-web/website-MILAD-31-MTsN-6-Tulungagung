@@ -442,7 +442,7 @@ class KompakbimaModel
             'goldenTicketQuota' => 200,
             'examLink' => (string)($s['examLink'] ?? ''),
             'examLinkEnabled' => (bool)($s['examLinkEnabled'] ?? false),
-            'whatsappGroupUrl' => (string)($ev['registration']['whatsappGroupUrl'] ?? ''),
+            'whatsappGroupUrl' => $regOpen ? (string)($ev['registration']['whatsappGroupUrl'] ?? '') : '',
             'whatsappGroupLabel' => (string)($ev['registration']['whatsappGroupLabel'] ?? 'Grup WA Info KOMPAKBIMA'),
         ];
     }
