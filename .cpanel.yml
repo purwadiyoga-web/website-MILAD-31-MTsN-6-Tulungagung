@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/mtsntul2/milad31.mtsn6tulungagung.sch.id/
+    - /bin/cp -R app assets storage index.php ultraman.php .htaccess $DEPLOYPATH
