@@ -207,10 +207,19 @@ $isKompakbima = str_starts_with($currentPath, '/kompakbima');
       }
     </style>
     <?php if ($loadKompakbimaLibs): ?>
+      <?php
+        $kpbMetaEv = function_exists('get_event_by_slug') ? get_event_by_slug('kompakbima', true) : null;
+        $kpbPortalMeta = [
+            'whatsappGroupUrl' => (string)($kpbMetaEv['registration']['whatsappGroupUrl'] ?? ''),
+            'whatsappGroupLabel' => (string)($kpbMetaEv['registration']['whatsappGroupLabel'] ?? 'Grup WA Info KOMPAKBIMA'),
+        ];
+      ?>
       <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
       <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+      <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
       <script>
         window.KOMPAKBIMA_BASE_URL = <?= json_encode(BASE_URL, JSON_UNESCAPED_SLASHES) ?>;
+        window.KOMPAKBIMA_PORTAL_META = <?= json_encode($kpbPortalMeta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
       </script>
       <script src="<?= e(asset_url('assets/js/kompakbima-utils.js')) ?>"></script>
     <?php endif; ?>

@@ -81,6 +81,7 @@ async function startServer() {
       const lowerPath = pathname.toLowerCase();
 
       if (
+        lowerPath.startsWith('/.env') ||
         blockedExactPaths.has(lowerPath) ||
         blockedPrefixes.some((p) => lowerPath.startsWith(p))
       ) {

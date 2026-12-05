@@ -15,7 +15,7 @@ $cpPhone = $kompakbimaEvent['registration']['contactPersonPhone'] ?? '0812326761
 $cpWaUrl = $kompakbimaEvent['registration']['whatsappUrl'] ?? format_whatsapp_url($cpPhone);
 $waGroupUrl = $kompakbimaEvent['registration']['whatsappGroupUrl'] ?? '';
 $waGroupLabel = $kompakbimaEvent['registration']['whatsappGroupLabel'] ?? 'Grup WA KOMPAKBIMA';
-$kompakbimaFee = $kompakbimaEvent['registration']['fee'] ?? 'Rp 25.000 / peserta';
+$kompakbimaFee = $kompakbimaEvent['registration']['fee'] ?? 'Rp 30.000 / peserta';
 $kompakbimaJuknisUrl = !empty($kompakbimaEvent['juknis']['pdfUrl']) ? resolve_media_url((string)$kompakbimaEvent['juknis']['pdfUrl']) : '';
 $execMeta = $kompakbimaEvent ? get_execution_status_meta($kompakbimaEvent) : ['code' => 'upcoming', 'label' => 'Terjadwal', 'badgeClass' => 'bg-th-surface-alt text-th-ink-muted border-th-border'];
 
@@ -143,12 +143,33 @@ require __DIR__ . '/../layouts/top.php';
       <p class="text-[11px] text-th-ink-subtle">Sekretariat: <?= e($site['schoolName']) ?></p>
     </div>
 
+    <?php
+      $partnerName = trim((string)($kompakbimaEvent['partner']['name'] ?? ''));
+      $partnerLogoRaw = trim((string)($kompakbimaEvent['partner']['logoUrl'] ?? ''));
+      $partnerLogoUrl = $partnerLogoRaw !== '' ? resolve_media_url($partnerLogoRaw) : '';
+    ?>
+    <?php if ($partnerName !== '' || $partnerLogoUrl !== ''): ?>
+      <div class="mt-4 pt-4 border-t border-th-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-ink-muted">Rekanan Resmi:</span>
+          <?php if ($partnerLogoUrl !== ''): ?>
+            <span class="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-white border border-th-border shadow-sm">
+              <img src="<?= e($partnerLogoUrl) ?>" alt="<?= e($partnerName !== '' ? $partnerName : 'Logo Rekanan') ?>" class="h-7 sm:h-8 w-auto max-w-[160px] object-contain" loading="lazy" />
+            </span>
+          <?php endif; ?>
+          <?php if ($partnerName !== ''): ?>
+            <span class="text-xs sm:text-sm font-heading font-bold text-th-ink"><?= e($partnerName) ?></span>
+          <?php endif; ?>
+        </div>
+      </div>
+    <?php endif; ?>
+
     <?php if (!$isRegistrationActive): ?>
       <div class="mt-5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/40 px-4 py-3 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5">
         <svg class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
         <span>
           <?php if ($regStatus === 'upcoming'): ?>
-            Pendaftaran peserta baru akan <strong>segera dibuka (Coming Soon)</strong> oleh panitia. Peserta/Koordinator yang sudah terdaftar tetap dapat login ke portal.
+            Pendaftaran peserta baru akan <strong>segera dibuka (Coming Soon)</strong> oleh panitia.
           <?php else: ?>
             Pendaftaran peserta baru sedang <strong>ditutup oleh panitia</strong>. Peserta/Koordinator yang sudah terdaftar tetap dapat login ke portal.
           <?php endif; ?>
@@ -523,35 +544,39 @@ document.addEventListener('DOMContentLoaded', function () {
   var mProofInput = document.getElementById('m-proof');
   var mProofName = document.getElementById('m-proof-name');
   var mandiriError = document.getElementById('mandiri-error');
+  var formMandiri = document.getElementById('form-mandiri');
 
-  mProofInput.addEventListener('change', async function () {
-    mandiriError.classList.add('hidden');
-    var file = mProofInput.files && mProofInput.files[0];
-    if (!file) {
-      pendingMandiriProof = null;
-      mProofName.classList.add('hidden');
-      return;
-    }
-    try {
-      pendingMandiriProof = await U.readPaymentProofFile(file);
-      mProofName.textContent = 'File siap diunggah: ' + pendingMandiriProof.fileName;
-      mProofName.classList.remove('hidden');
-    } catch (err) {
-      pendingMandiriProof = null;
-      mProofInput.value = '';
-      mProofName.classList.add('hidden');
-      mandiriError.textContent = err.message;
-      mandiriError.classList.remove('hidden');
-    }
-  });
+  if (mProofInput) {
+    mProofInput.addEventListener('change', async function () {
+      mandiriError.classList.add('hidden');
+      var file = mProofInput.files && mProofInput.files[0];
+      if (!file) {
+        pendingMandiriProof = null;
+        mProofName.classList.add('hidden');
+        return;
+      }
+      try {
+        pendingMandiriProof = await U.readPaymentProofFile(file);
+        mProofName.textContent = 'File siap diunggah: ' + pendingMandiriProof.fileName;
+        mProofName.classList.remove('hidden');
+      } catch (err) {
+        pendingMandiriProof = null;
+        mProofInput.value = '';
+        mProofName.classList.add('hidden');
+        mandiriError.textContent = err.message;
+        mandiriError.classList.remove('hidden');
+      }
+    });
+  }
 
-  document.getElementById('form-mandiri').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    if (!registrationOpen) return;
-    mandiriError.classList.add('hidden');
-    var btn = document.getElementById('btn-mandiri-submit');
-    btn.disabled = true;
-    btn.textContent = 'Mendaftarkan...';
+  if (formMandiri) {
+    formMandiri.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!registrationOpen) return;
+      mandiriError.classList.add('hidden');
+      var btn = document.getElementById('btn-mandiri-submit');
+      btn.disabled = true;
+      btn.textContent = 'Mendaftarkan...';
 
     try {
       var res = await U.apiFetch('/api/kompakbima/register/mandiri', {
@@ -617,7 +642,8 @@ document.addEventListener('DOMContentLoaded', function () {
       btn.disabled = !registrationOpen;
       btn.textContent = 'Daftar & Unduh Bukti Pendaftaran (PDF)';
     }
-  });
+    });
+  }
 
   // ---- TAB KOLEKTIF ----
   var parsedKolektifRows = [];
@@ -625,12 +651,18 @@ document.addEventListener('DOMContentLoaded', function () {
   var kolektifError = document.getElementById('kolektif-error');
   var kolektifPreviewBox = document.getElementById('kolektif-preview-box');
   var btnKolektifSubmit = document.getElementById('btn-kolektif-submit');
+  var btnDownloadTemplate = document.getElementById('btn-download-template');
+  var kXlsxInput = document.getElementById('k-xlsx');
+  var formKolektif = document.getElementById('form-kolektif');
 
-  document.getElementById('btn-download-template').addEventListener('click', function () {
-    U.downloadKolektifTemplate();
-  });
+  if (btnDownloadTemplate) {
+    btnDownloadTemplate.addEventListener('click', function () {
+      U.downloadKolektifTemplate();
+    });
+  }
 
-  document.getElementById('k-xlsx').addEventListener('change', async function (e) {
+  if (kXlsxInput) {
+    kXlsxInput.addEventListener('change', async function (e) {
     kolektifError.classList.add('hidden');
     kolektifPreviewBox.classList.add('hidden');
     parsedKolektifRows = [];
@@ -683,9 +715,11 @@ document.addEventListener('DOMContentLoaded', function () {
       kolektifError.textContent = err.message;
       kolektifError.classList.remove('hidden');
     }
-  });
+    });
+  }
 
-  document.getElementById('form-kolektif').addEventListener('submit', async function (e) {
+  if (formKolektif) {
+    formKolektif.addEventListener('submit', async function (e) {
     e.preventDefault();
     if (!registrationOpen || parsedKolektifRows.length === 0) return;
     kolektifError.classList.add('hidden');
@@ -799,7 +833,8 @@ document.addEventListener('DOMContentLoaded', function () {
       btnKolektifSubmit.disabled = false;
       btnKolektifSubmit.textContent = 'Daftarkan Kolektif & Unduh PDF (Halaman 1 PJ + Bukti Siswa)';
     }
-  });
+    });
+  }
 });
 </script>
 

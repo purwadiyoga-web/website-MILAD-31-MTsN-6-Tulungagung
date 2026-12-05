@@ -140,6 +140,37 @@
     return cachedLogoPromise;
   }
 
+  function generateQrDataUrl(text) {
+    try {
+      if (!text || typeof global.qrcode !== 'function') return null;
+      var qr = global.qrcode(0, 'M');
+      qr.addData(String(text));
+      qr.make();
+      var count = qr.getModuleCount();
+      var cellSize = 6;
+      var margin = 12;
+      var size = count * cellSize + margin * 2;
+      var canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#1e1338';
+      for (var r = 0; r < count; r++) {
+        for (var c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(margin + c * cellSize, margin + r * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+      return canvas.toDataURL('image/png');
+    } catch (e) {
+      return null;
+    }
+  }
+
   function drawDocumentHeader(doc, title, subtitle, logoDataUrl) {
     doc.setFillColor(30, 19, 56);
     doc.rect(0, 0, 210, 34, 'F');
@@ -258,6 +289,11 @@
     var hasCoordPage = Boolean(collectiveHeader);
     var totalPages = hasCoordPage ? items.length + 1 : items.length;
 
+    var portalMeta = global.KOMPAKBIMA_PORTAL_META || {};
+    var waGroupUrl = (portalMeta.whatsappGroupUrl || '').trim();
+    var waGroupLabel = (portalMeta.whatsappGroupLabel || 'Grup WA Info KOMPAKBIMA').trim();
+    var waQrDataUrl = waGroupUrl ? generateQrDataUrl(waGroupUrl) : null;
+
     if (collectiveHeader) {
       drawCoordinatorCredentialPage(doc, collectiveHeader, items.length, 'Halaman 1/' + totalPages, logoDataUrl);
     }
@@ -274,12 +310,12 @@
         logoDataUrl
       );
 
-      var y = 48;
+      var y = 46;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
+      doc.setFontSize(11.5);
       doc.setTextColor(30, 19, 56);
       doc.text('Nomor Pendaftaran: ' + p.registrationCode + '   (Revisi Data #' + p.dataRevision + ')', 16, y);
-      y += 8;
+      y += 7.5;
 
       doc.setDrawColor(229, 231, 235);
       doc.line(16, y - 3, 194, y - 3);
@@ -296,8 +332,8 @@
         doc,
         'Status Pembayaran',
         p.hasPaymentProof
-          ? (p.paymentStatus === 'lunas' ? 'Lunas & Terverifikasi (Rp 25.000)' : 'Bukti Pembayaran Diunggah (Menunggu Verifikasi)')
-          : 'Belum Mengunggah Bukti Pembayaran (Rp 25.000)',
+          ? (p.paymentStatus === 'lunas' ? 'Lunas & Terverifikasi (Rp 30.000)' : 'Bukti Pembayaran Diunggah (Menunggu Verifikasi)')
+          : 'Belum Mengunggah Bukti Pembayaran (Rp 30.000)',
         y
       );
       y = drawRow(
@@ -309,67 +345,101 @@
         y
       );
 
-      y += 4;
+      y += 3;
       doc.setFillColor(236, 253, 245);
-      doc.roundedRect(14, y, 182, item.initialPassword ? 30 : 22, 2, 2, 'F');
+      doc.roundedRect(14, y, 182, item.initialPassword ? 28 : 21, 2, 2, 'F');
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
+      doc.setFontSize(9.2);
       doc.setTextColor(6, 95, 70);
-      doc.text('INFORMASI LOGIN AKUN PORTAL (/kompakbima) — HARAP DISIMPAN', 18, y + 6.5);
+      doc.text('INFORMASI LOGIN AKUN PORTAL (/kompakbima) — HARAP DISIMPAN', 18, y + 6);
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
+      doc.setFontSize(9.8);
       doc.setTextColor(17, 24, 39);
-      doc.text('Nomor Pendaftaran: ' + p.registrationCode, 18, y + 13);
-      doc.text('Username: ' + p.portalUsername, 95, y + 13);
+      doc.text('Nomor Pendaftaran: ' + p.registrationCode, 18, y + 12.2);
+      doc.text('Username: ' + p.portalUsername, 95, y + 12.2);
 
       if (item.initialPassword) {
-        doc.text('Password: ' + item.initialPassword, 18, y + 19.5);
+        doc.text('Password: ' + item.initialPassword, 18, y + 18.2);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.2);
+        doc.setFontSize(8);
         doc.setTextColor(6, 95, 70);
-        doc.text('Akun ini digunakan untuk unggah bukti bayar, perbaikan data, akses ujian, & pengumuman hasil tes/Golden Ticket.', 18, y + 25.5);
-        y += 35;
+        doc.text('Akun ini digunakan untuk unggah bukti bayar, perbaikan data, akses ujian, & pengumuman hasil tes/Golden Ticket.', 18, y + 24);
+        y += 32;
       } else {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.2);
+        doc.setFontSize(8);
         doc.setTextColor(6, 95, 70);
-        doc.text('Gunakan akun portal ini untuk unggah bukti bayar, akses ujian, & melihat pengumuman hasil tes/Golden Ticket.', 18, y + 18.5);
-        y += 27;
+        doc.text('Gunakan akun portal ini untuk unggah bukti bayar, akses ujian, & melihat pengumuman hasil tes/Golden Ticket.', 18, y + 17.5);
+        y += 25;
       }
 
       doc.setFillColor(254, 243, 199);
-      doc.roundedRect(14, y, 182, 18, 2, 2, 'F');
+      doc.roundedRect(14, y, 182, 16.5, 2, 2, 'F');
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
+      doc.setFontSize(8.3);
       doc.setTextColor(146, 64, 14);
-      doc.text('PERINGATAN PENTING — JANGAN SAMPAI HILANG & WAJIB DICETAK!', 18, y + 5.5);
+      doc.text('PERINGATAN PENTING — JANGAN SAMPAI HILANG & WAJIB DICETAK!', 18, y + 5.2);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.text('1. Simpan lembar ini baik-baik karena memuat akun login & pengumuman hasil kompetensi ada di dalam akun tersebut.', 18, y + 10.5);
-      doc.text('2. CETAK Bukti Pendaftaran ini untuk dibawa saat Verifikasi Data pada tanggal 19 – 21 Januari 2027.', 18, y + 15);
-      y += 23;
+      doc.setFontSize(7.8);
+      doc.text('1. Simpan lembar ini baik-baik karena memuat akun login & pengumuman hasil kompetensi ada di dalam akun tersebut.', 18, y + 9.8);
+      doc.text('2. CETAK Bukti Pendaftaran ini untuk dibawa saat Verifikasi Data pada tanggal 19 – 21 Januari 2027.', 18, y + 14.2);
+      y += 20.5;
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.8);
+      doc.setFontSize(8.6);
       doc.setTextColor(30, 19, 56);
       doc.text('Keterangan & Jadwal Resmi KOMPAKBIMA 2027:', 16, y);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.1);
+      doc.setFontSize(7.9);
       doc.setTextColor(75, 85, 99);
       [
-        '• Pendaftaran: 7 – 16 Januari 2027 (ditutup pukul 12.00 WIB) | Biaya: Rp 25.000 | Kuota Pendaftar: Bebas.',
-        '• Verifikasi Data: 19 – 21 Januari 2027 (bawa cetakan Bukti Pendaftaran ini) | Pelaksanaan Tes: Minggu, 24 Januari 2027.',
-        '• Mata Pelajaran Diujikan: Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama.',
-        '• Penghargaan Golden Ticket: Peserta peringkat 200 besar hasil tes berhak mendapatkan Golden Ticket (via akun).',
+        '• Pendaftaran: 7 – 16 Januari 2027 (batas akhir pukul 12.00 WIB) | Biaya: Rp 30.000 | Siswa SD/MI Kelas VI.',
+        '• Verifikasi Data: 19 – 21 Januari 2027 (08.00–12.00 WIB, bawa print out ini) | Tryout: Minggu, 24 Jan 2027 (07.30 WIB).',
+        '• Mata Pelajaran Diujikan: Bahasa Indonesia, IPA, Matematika, dan Agama.',
+        '• 200 Golden Tiket: Peringkat terbaik lolos seleksi ujian tulis SPMB; pengumuman hasil Minggu, 24 Jan 2027 (12.00 WIB).',
         '• Syarat Nomor Tes & Perubahan Data: Nomor Tes terbit setelah unggah Bukti Bayar; cetak ulang jika mengubah biodata.'
       ].forEach(function (line, idx) {
-        doc.text(line, 16, y + 5 + idx * 4.5);
+        doc.text(line, 16, y + 4.5 + idx * 4.1);
       });
+      y += 24;
 
+      if (waGroupUrl) {
+        var boxY = Math.min(y + 1, 246);
+        doc.setFillColor(245, 243, 255);
+        doc.setDrawColor(196, 181, 253);
+        doc.roundedRect(14, boxY, 182, 31, 2, 2, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        doc.setTextColor(30, 19, 56);
+        doc.text(waGroupLabel.toUpperCase() + ' — WAJIB BERGABUNG', 18, boxY + 6.5);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.setTextColor(75, 85, 99);
+        doc.text('Scan QR Code di samping atau klik tautan berikut untuk informasi resmi peserta:', 18, boxY + 12);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.setTextColor(12, 133, 84);
+        var urlLines = doc.splitTextToSize(waGroupUrl, 134);
+        urlLines.slice(0, 2).forEach(function (ul, uIdx) {
+          var lineY = boxY + 17.5 + uIdx * 4.2;
+          doc.text(ul, 18, lineY);
+        });
+        doc.link(18, boxY + 13.5, 134, 10, { url: waGroupUrl });
+
+        if (waQrDataUrl) {
+          doc.addImage(waQrDataUrl, 'PNG', 165.5, boxY + 2.5, 26, 26);
+        }
+      }
+
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
-      doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' · Halaman ' + pageNum + '/' + totalPages, 16, 284);
+      doc.setTextColor(107, 114, 128);
+      doc.text('Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' · Halaman ' + pageNum + '/' + totalPages, 16, 286);
     });
 
     doc.save(fileName);

@@ -63,6 +63,24 @@ require __DIR__ . '/../layouts/top.php';
           <p class="text-sm sm:text-base text-th-ink-muted leading-relaxed max-w-2xl print-text-dark">
             <?= nl2br(e((string)$event['description'])) ?>
           </p>
+          <?php
+            $evPartnerName = trim((string)($event['partner']['name'] ?? ''));
+            $evPartnerLogoRaw = trim((string)($event['partner']['logoUrl'] ?? ''));
+            $evPartnerLogoUrl = $evPartnerLogoRaw !== '' ? resolve_media_url($evPartnerLogoRaw) : '';
+          ?>
+          <?php if ($evPartnerName !== '' || $evPartnerLogoUrl !== ''): ?>
+            <div class="mt-4 inline-flex flex-wrap items-center gap-3 px-3.5 py-2 rounded-xl bg-th-surface-alt/75 border border-th-border">
+              <span class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-ink-muted">Rekanan Resmi:</span>
+              <?php if ($evPartnerLogoUrl !== ''): ?>
+                <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white border border-th-border shadow-xs">
+                  <img src="<?= e($evPartnerLogoUrl) ?>" alt="<?= e($evPartnerName !== '' ? $evPartnerName : 'Logo Rekanan') ?>" class="h-6 w-auto max-w-[130px] object-contain" loading="lazy" />
+                </span>
+              <?php endif; ?>
+              <?php if ($evPartnerName !== ''): ?>
+                <span class="text-xs font-heading font-bold text-th-ink"><?= e($evPartnerName) ?></span>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
         </div>
       </div>
 
@@ -128,24 +146,24 @@ require __DIR__ . '/../layouts/top.php';
     <!-- Left 7 cols: Juknis -->
     <div class="lg:col-span-7">
       <section aria-labelledby="juknis-heading" class="rounded-2xl bg-th-surface/90 dark:bg-th-surface/70 border border-th-border p-6 sm:p-8 print-surface">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-th-border">
-          <div>
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-6 border-b border-th-border">
+          <div class="min-w-0">
             <p class="text-xs text-th-accent-ink font-heading font-bold uppercase tracking-wider mb-1">Petunjuk Teknis (Juknis)</p>
-            <h2 id="juknis-heading" class="font-heading font-extrabold text-xl sm:text-2xl text-th-ink print-text-dark">
+            <h2 id="juknis-heading" class="font-heading font-extrabold text-xl sm:text-2xl text-th-ink print-text-dark break-words">
               Pedoman Pelaksanaan <?= e($event['title']) ?>
             </h2>
             <p class="text-xs text-th-ink-muted mt-1 tabular-nums print-text-dark">
               Kode Dokumen: <?= e($event['juknis']['documentCode']) ?> · <?= e($event['juknis']['lastUpdated']) ?>
             </p>
           </div>
-          <div class="no-print flex flex-wrap items-center gap-2.5 shrink-0">
+          <div class="no-print flex flex-col items-stretch sm:items-end gap-2 shrink-0 w-full md:w-auto">
             <?php if ($juknisPdfUrl !== ''): ?>
-              <a href="<?= e($juknisPdfUrl) ?>" download="<?= e($event['juknis']['pdfFileName'] ?? ('Juknis-' . $event['slug'] . '.pdf')) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-bold text-xs shadow-sm shadow-brand-mint/20">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3"/></svg>
+              <a href="<?= e($juknisPdfUrl) ?>" download="<?= e($event['juknis']['pdfFileName'] ?? ('Juknis-' . $event['slug'] . '.pdf')) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-bold text-xs shadow-sm shadow-brand-mint/20 whitespace-nowrap">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3"/></svg>
                 <span>Unduh Juknis PDF</span>
               </a>
             <?php endif; ?>
-            <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-th-surface-alt hover:bg-th-hover border border-th-border-strong text-th-ink font-heading font-bold text-xs">
+            <button type="button" onclick="window.print()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-th-surface-alt hover:bg-th-hover border border-th-border-strong text-th-ink font-heading font-bold text-xs whitespace-nowrap">
               Cetak / Simpan PDF
             </button>
           </div>

@@ -47,9 +47,17 @@ class WebmasterModel
                 events_json LONGTEXT NOT NULL,
                 webmaster_username VARCHAR(80) NOT NULL DEFAULT 'ultraman',
                 webmaster_passcode_hash TEXT NULL,
+                credential_key VARCHAR(255) NULL DEFAULT '',
                 updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
+        try {
+            $colCheck = $this->pdo->query("SHOW COLUMNS FROM kompakbima_webmaster_config LIKE 'credential_key'")->fetch();
+            if (!$colCheck) {
+                $this->pdo->exec("ALTER TABLE kompakbima_webmaster_config ADD COLUMN credential_key VARCHAR(255) NULL DEFAULT '' AFTER webmaster_passcode_hash");
+            }
+        } catch (Throwable $e) {
+        }
 
         return $this->pdo;
     }
@@ -71,6 +79,7 @@ class WebmasterModel
             'secretariatWhatsappUrl' => 'https://wa.me/6285856937701',
             'secretariatEmail' => 'milad31@mtsn6tulungagung.sch.id',
             'instagramHandle' => '@mtsn6tulungagung',
+            'officialWebsite' => 'https://mtsn6tulungagung.sch.id',
             'websiteNote' => 'Portal Resmi Rangkaian Lomba MILAD Ke-31 MTsN 6 Tulungagung',
             'logoUrl' => 'assets/images/logo-milad-31.png',
             'whatsappGroupLabel' => 'Grup WA Informasi Resmi & Pembina MILAD',
@@ -106,6 +115,11 @@ class WebmasterModel
         $merged = array_merge(self::getDefaultSiteConfig(), $site);
         $merged['miladNumber'] = max(1, (int)($merged['miladNumber'] ?? 31));
         $merged['secretariatWhatsappUrl'] = format_whatsapp_url((string)($merged['secretariatPhone'] ?? ''));
+        $siteUrl = trim((string)($merged['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id'));
+        if ($siteUrl !== '' && !preg_match('#^https?://#i', $siteUrl)) {
+            $siteUrl = 'https://' . ltrim($siteUrl, '/');
+        }
+        $merged['officialWebsite'] = validate_safe_http_url($siteUrl) ? $siteUrl : 'https://mtsn6tulungagung.sch.id';
         $merged['whatsappGroupEnabled'] = !empty($merged['whatsappGroupEnabled']) && !empty($merged['whatsappGroupUrl']);
         $merged['announcementEnabled'] = !empty($merged['announcementEnabled']) && trim((string)($merged['announcementText'] ?? '')) !== '';
         return $merged;
@@ -210,6 +224,12 @@ class WebmasterModel
                 'downloadUrl' => (string)($ev['brosur']['downloadUrl'] ?? ''),
                 'accentGradient' => (string)($ev['brosur']['accentGradient'] ?? 'from-[#281854] via-[#5b2c86] to-[#1e1338]'),
             ],
+            'partner' => [
+                'name' => sanitize_text((string)($ev['partner']['name'] ?? ''), 150),
+                'logoUrl' => validate_safe_link_or_asset(trim((string)($ev['partner']['logoUrl'] ?? '')))
+                    ? trim((string)($ev['partner']['logoUrl'] ?? ''))
+                    : '',
+            ],
         ];
     }
 
@@ -235,6 +255,11 @@ class WebmasterModel
                 $this->writeState($init);
                 return $init;
             }
+            if (!empty($row['credential_key']) && strlen((string)$row['credential_key']) >= 16 && env_val('KOMPAKBIMA_CREDENTIAL_KEY') === '') {
+                $dbKey = trim((string)$row['credential_key']);
+                putenv("KOMPAKBIMA_CREDENTIAL_KEY={$dbKey}");
+                $_ENV['KOMPAKBIMA_CREDENTIAL_KEY'] = $dbKey;
+            }
             return [
                 'site' => $this->normalizeSiteConfig($site),
                 'events' => $this->normalizeEvents($events),
@@ -243,6 +268,7 @@ class WebmasterModel
                     'claimedPasscodeHash' => (string)($row['webmaster_passcode_hash'] ?? ''),
                     'claimedAt' => $row['updated_at'] ? gmdate('c', strtotime((string)$row['updated_at'])) : null,
                 ],
+                'credentialKey' => (string)($row['credential_key'] ?? ''),
                 'updatedAt' => $row['updated_at'] ? gmdate('c', strtotime((string)$row['updated_at'])) : gmdate('c'),
             ];
         }
@@ -279,14 +305,18 @@ class WebmasterModel
 
         if ($this->driver === 'mysql') {
             $pdo = $this->getPdo();
+            $credKey = array_key_exists('credentialKey', $state)
+                ? (string)$state['credentialKey']
+                : get_credential_key_source_value();
             $stmt = $pdo->prepare(
-                "INSERT INTO kompakbima_webmaster_config (id, site_json, events_json, webmaster_username, webmaster_passcode_hash, updated_at)
-                 VALUES ('default', ?, ?, ?, ?, ?)
+                "INSERT INTO kompakbima_webmaster_config (id, site_json, events_json, webmaster_username, webmaster_passcode_hash, credential_key, updated_at)
+                 VALUES ('default', ?, ?, ?, ?, ?, ?)
                  ON DUPLICATE KEY UPDATE
                    site_json = VALUES(site_json),
                    events_json = VALUES(events_json),
                    webmaster_username = VALUES(webmaster_username),
                    webmaster_passcode_hash = VALUES(webmaster_passcode_hash),
+                   credential_key = VALUES(credential_key),
                    updated_at = VALUES(updated_at)"
             );
             $stmt->execute([
@@ -294,6 +324,7 @@ class WebmasterModel
                 json_encode($state['events'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 (string)($state['webmaster']['username'] ?? 'ultraman'),
                 (string)($state['webmaster']['claimedPasscodeHash'] ?? ''),
+                $credKey,
                 date('Y-m-d H:i:s'),
             ]);
             invalidate_webmaster_cache();
@@ -476,6 +507,15 @@ class WebmasterModel
             if (array_key_exists('heroHeadline', $input)) {
                 $s['heroHeadline'] = sanitize_multiline_text($input['heroHeadline'], 250);
             }
+            if (array_key_exists('officialWebsite', $input)) {
+                $siteUrl = sanitize_text($input['officialWebsite'], 250);
+                if ($siteUrl !== '' && !preg_match('#^https?://#i', $siteUrl)) {
+                    $siteUrl = 'https://' . ltrim($siteUrl, '/');
+                }
+                if (validate_safe_http_url($siteUrl)) {
+                    $s['officialWebsite'] = $siteUrl;
+                }
+            }
             if (array_key_exists('whatsappGroupUrl', $input)) {
                 $url = sanitize_text($input['whatsappGroupUrl'], 400);
                 if (validate_safe_http_url($url)) {
@@ -642,9 +682,11 @@ class WebmasterModel
 
             $cpPhone = sanitize_text($input['contactPersonPhone'] ?? '', 32);
 
-            // Parse optional general rules text block (Title | Item 1; Item 2 or keep existing)
+            // Parse generalRules, scoringCriteria, dan prizes dari textarea terstruktur
             $generalRules = $existingRecord['juknis']['generalRules'] ?? [];
-            if (array_key_exists('generalRulesLines', $input)) {
+            if (array_key_exists('generalRulesText', $input)) {
+                $generalRules = self::parseGeneralRulesText((string)$input['generalRulesText']);
+            } elseif (array_key_exists('generalRulesLines', $input)) {
                 $rawRuleLines = explode("\n", sanitize_multiline_text($input['generalRulesLines'], 8000));
                 $parsedItems = array_values(array_filter(array_map('trim', $rawRuleLines), fn($l) => $l !== ''));
                 if (count($parsedItems) > 0) {
@@ -655,6 +697,16 @@ class WebmasterModel
                 } elseif (trim((string)$input['generalRulesLines']) === '' && !array_key_exists('preserveDetailedRules', $input)) {
                     $generalRules = [];
                 }
+            }
+
+            $scoringCriteria = $existingRecord['juknis']['scoringCriteria'] ?? [];
+            if (array_key_exists('scoringCriteriaText', $input)) {
+                $scoringCriteria = self::parseScoringCriteriaText((string)$input['scoringCriteriaText']);
+            }
+
+            $prizes = $existingRecord['juknis']['prizes'] ?? [];
+            if (array_key_exists('prizesText', $input)) {
+                $prizes = self::parsePrizesText((string)$input['prizesText']);
             }
 
             $record = [
@@ -702,8 +754,8 @@ class WebmasterModel
                     'pdfUrl' => $pdfUrl,
                     'pdfFileName' => sanitize_text($input['pdfFileName'] ?? '', 120) ?: ('Juknis-' . $finalSlug . '.pdf'),
                     'generalRules' => $generalRules,
-                    'scoringCriteria' => $existingRecord['juknis']['scoringCriteria'] ?? [],
-                    'prizes' => $existingRecord['juknis']['prizes'] ?? [],
+                    'scoringCriteria' => $scoringCriteria,
+                    'prizes' => $prizes,
                 ],
                 'brosur' => [
                     'headline' => sanitize_text($input['brosurHeadline'] ?? '', 100) ?: $title,
@@ -712,6 +764,14 @@ class WebmasterModel
                     'imageUrl' => $brosurImageUrl,
                     'downloadUrl' => $brosurImageUrl,
                     'accentGradient' => (string)($existingRecord['brosur']['accentGradient'] ?? 'from-[#281854] via-[#5b2c86] to-[#1e1338]'),
+                ],
+                'partner' => [
+                    'name' => array_key_exists('partnerName', $input)
+                        ? sanitize_text($input['partnerName'], 150)
+                        : (string)($existingRecord['partner']['name'] ?? ''),
+                    'logoUrl' => array_key_exists('partnerLogoUrl', $input)
+                        ? (validate_safe_link_or_asset(trim((string)$input['partnerLogoUrl'])) ? trim((string)$input['partnerLogoUrl']) : '')
+                        : (string)($existingRecord['partner']['logoUrl'] ?? ''),
                 ],
             ];
 
@@ -735,6 +795,7 @@ class WebmasterModel
                 if (isset($patch['registrationStatus']) && in_array($patch['registrationStatus'], ['open', 'closed', 'upcoming'], true)) {
                     $ev['registrationStatus'] = $patch['registrationStatus'];
                     $ev['status'] = $patch['registrationStatus'] === 'upcoming' ? 'coming-soon' : 'open';
+                    $ev['registration']['autoScheduleEnabled'] = false;
                 }
                 if (isset($patch['executionStatus']) && in_array($patch['executionStatus'], ['upcoming', 'ongoing', 'paused', 'finished'], true)) {
                     $ev['executionStatus'] = $patch['executionStatus'];
@@ -757,6 +818,7 @@ class WebmasterModel
             foreach ($state['events'] as &$ev) {
                 $ev['registrationStatus'] = $status;
                 $ev['status'] = $status === 'upcoming' ? 'coming-soon' : 'open';
+                $ev['registration']['autoScheduleEnabled'] = false;
             }
         });
     }
@@ -798,10 +860,161 @@ class WebmasterModel
                         $ev['brosur']['downloadUrl'] = $bUrl;
                     }
                 }
+                if (array_key_exists('generalRulesText', $patch)) {
+                    $ev['juknis']['generalRules'] = self::parseGeneralRulesText((string)$patch['generalRulesText']);
+                }
+                if (array_key_exists('scoringCriteriaText', $patch)) {
+                    $ev['juknis']['scoringCriteria'] = self::parseScoringCriteriaText((string)$patch['scoringCriteriaText']);
+                }
+                if (array_key_exists('prizesText', $patch)) {
+                    $ev['juknis']['prizes'] = self::parsePrizesText((string)$patch['prizesText']);
+                }
                 return $this->normalizeEvent($ev);
             }
             return null;
         });
+    }
+
+    public static function formatGeneralRulesText(array $generalRules): string
+    {
+        $blocks = [];
+        foreach ($generalRules as $group) {
+            $title = trim((string)($group['title'] ?? ''));
+            $items = array_values(array_filter(array_map(fn($i) => trim((string)$i), (array)($group['items'] ?? [])), fn($i) => $i !== ''));
+            if ($title === '' && count($items) === 0) {
+                continue;
+            }
+            $lines = [];
+            if ($title !== '') {
+                $lines[] = '## ' . $title;
+            }
+            foreach ($items as $item) {
+                $lines[] = $item;
+            }
+            $blocks[] = implode("\n", $lines);
+        }
+        return implode("\n\n", $blocks);
+    }
+
+    public static function parseGeneralRulesText(string $text): array
+    {
+        $clean = sanitize_multiline_text($text, 20000);
+        if (trim($clean) === '') {
+            return [];
+        }
+        $lines = explode("\n", $clean);
+        $groups = [];
+        $currentTitle = null;
+        $currentItems = [];
+
+        foreach ($lines as $rawLine) {
+            $line = trim($rawLine);
+            if ($line === '') {
+                continue;
+            }
+            if (str_starts_with($line, '##')) {
+                if ($currentTitle !== null || count($currentItems) > 0) {
+                    $groups[] = [
+                        'title' => $currentTitle !== null && $currentTitle !== '' ? $currentTitle : 'Ketentuan & Teknis Lomba',
+                        'items' => $currentItems,
+                    ];
+                }
+                $currentTitle = trim(ltrim($line, "# \t"));
+                $currentItems = [];
+            } else {
+                if ($currentTitle === null) {
+                    $currentTitle = 'Ketentuan & Teknis Lomba';
+                }
+                $currentItems[] = $line;
+            }
+        }
+        if ($currentTitle !== null || count($currentItems) > 0) {
+            $groups[] = [
+                'title' => $currentTitle !== null && $currentTitle !== '' ? $currentTitle : 'Ketentuan & Teknis Lomba',
+                'items' => $currentItems,
+            ];
+        }
+        return array_values(array_filter($groups, fn($g) => count($g['items']) > 0));
+    }
+
+    public static function formatScoringCriteriaText(array $criteria): string
+    {
+        $lines = [];
+        foreach ($criteria as $row) {
+            $aspect = trim((string)($row['aspect'] ?? ''));
+            $weight = trim((string)($row['weight'] ?? ''));
+            $desc = trim((string)($row['description'] ?? ''));
+            if ($aspect === '' && $weight === '' && $desc === '') {
+                continue;
+            }
+            $lines[] = $aspect . ' | ' . $weight . ' | ' . $desc;
+        }
+        return implode("\n", $lines);
+    }
+
+    public static function parseScoringCriteriaText(string $text): array
+    {
+        $clean = sanitize_multiline_text($text, 8000);
+        if (trim($clean) === '') {
+            return [];
+        }
+        $result = [];
+        foreach (explode("\n", $clean) as $rawLine) {
+            $line = trim($rawLine);
+            if ($line === '') {
+                continue;
+            }
+            $parts = array_map('trim', explode('|', $line, 3));
+            $aspect = $parts[0] ?? '';
+            if ($aspect === '') {
+                continue;
+            }
+            $result[] = [
+                'aspect' => $aspect,
+                'weight' => ($parts[1] ?? '') !== '' ? $parts[1] : '-',
+                'description' => $parts[2] ?? '',
+            ];
+        }
+        return $result;
+    }
+
+    public static function formatPrizesText(array $prizes): string
+    {
+        $lines = [];
+        foreach ($prizes as $row) {
+            $rank = trim((string)($row['rank'] ?? ''));
+            $reward = trim((string)($row['reward'] ?? ''));
+            if ($rank === '' && $reward === '') {
+                continue;
+            }
+            $lines[] = $rank . ' | ' . $reward;
+        }
+        return implode("\n", $lines);
+    }
+
+    public static function parsePrizesText(string $text): array
+    {
+        $clean = sanitize_multiline_text($text, 6000);
+        if (trim($clean) === '') {
+            return [];
+        }
+        $result = [];
+        foreach (explode("\n", $clean) as $rawLine) {
+            $line = trim($rawLine);
+            if ($line === '') {
+                continue;
+            }
+            $parts = array_map('trim', explode('|', $line, 2));
+            $rank = $parts[0] ?? '';
+            if ($rank === '') {
+                continue;
+            }
+            $result[] = [
+                'rank' => $rank,
+                'reward' => $parts[1] ?? '-',
+            ];
+        }
+        return $result;
     }
 
     public function updateEventContactAndGroup(string $slug, array $patch): ?array
@@ -893,6 +1106,18 @@ class WebmasterModel
         return $this->withLockedState(function (array &$state) use ($decoded): bool {
             $state['site'] = $this->normalizeSiteConfig($decoded['site']);
             $state['events'] = $this->normalizeEvents($decoded['events']);
+            return true;
+        });
+    }
+
+    public function updateCredentialKey(string $newSecret): bool
+    {
+        $clean = str_replace(["\r", "\n", "\0"], '', trim($newSecret));
+        if (strlen($clean) < 16) {
+            return false;
+        }
+        return $this->withLockedState(function (array &$state) use ($clean): bool {
+            $state['credentialKey'] = $clean;
             return true;
         });
     }

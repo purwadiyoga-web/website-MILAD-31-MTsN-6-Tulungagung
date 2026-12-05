@@ -74,6 +74,8 @@ class UltramanController extends Controller
             'kompakbimaAdminUsername' => $this->kompakbima->getAdminUsername(),
             'kompakbimaAdminClaimed' => $this->kompakbima->isAdminClaimed(),
             'kompakbimaEnvPassConfigured' => $this->kompakbima->isAdminEnvPasscodeConfigured(),
+            'credentialKeyValue' => get_credential_key_source_value(),
+            'isCredentialKeyEnv' => is_credential_key_configured(),
             'dbDriver' => $this->webmaster->getDriver(),
             'flash' => $this->getFlash(),
             'csrfToken' => csrf_token(),
@@ -182,13 +184,14 @@ class UltramanController extends Controller
                     'secretariatPhone' => $_POST['secretariatPhone'] ?? $current['secretariatPhone'],
                     'secretariatEmail' => $_POST['secretariatEmail'] ?? $current['secretariatEmail'],
                     'instagramHandle' => $_POST['instagramHandle'] ?? $current['instagramHandle'],
+                    'officialWebsite' => $_POST['officialWebsite'] ?? ($current['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id'),
                     'address' => $_POST['address'] ?? $current['address'],
                     'whatsappGroupLabel' => $_POST['whatsappGroupLabel'] ?? $current['whatsappGroupLabel'],
                     'whatsappGroupUrl' => $_POST['whatsappGroupUrl'] ?? $current['whatsappGroupUrl'],
                     'whatsappGroupEnabled' => !empty($_POST['whatsappGroupEnabled']),
                 ]);
                 $this->webmaster->updateSiteConfig($payload);
-                $this->setFlash('success', 'Data Contact Person & Grup WhatsApp Sekretariat berhasil diperbarui.');
+                $this->setFlash('success', 'Data Contact Person, Website Resmi & Grup WhatsApp Sekretariat berhasil diperbarui.');
                 $this->redirectToTab('contacts');
 
             case 'save_event':
@@ -203,6 +206,10 @@ class UltramanController extends Controller
                 $uploadedBrosur = $this->handleFileUpload('brosur_image_file', ['image/png', 'image/jpeg', 'image/webp'], 'assets/images', 'brosur-' . ($existingSlug ?: 'lomba'), 4000000);
                 if ($uploadedBrosur !== null) {
                     $input['brosurImageUrl'] = $uploadedBrosur['relativePath'];
+                }
+                $uploadedPartnerLogo = $this->handleFileUpload('partner_logo_file', ['image/png', 'image/jpeg', 'image/webp'], 'assets/images', 'partner-' . ($existingSlug ?: 'lomba'), 2500000);
+                if ($uploadedPartnerLogo !== null) {
+                    $input['partnerLogoUrl'] = $uploadedPartnerLogo['relativePath'];
                 }
                 try {
                     $saved = $this->webmaster->saveEvent($input, $existingSlug !== '' ? $existingSlug : null);
@@ -278,6 +285,15 @@ class UltramanController extends Controller
                     'brosurImageUrl' => (string)($_POST['brosurImageUrl'] ?? ''),
                     'isJuknisReady' => !empty($_POST['isJuknisReady']),
                 ];
+                if (isset($_POST['generalRulesText'])) {
+                    $patch['generalRulesText'] = (string)$_POST['generalRulesText'];
+                }
+                if (isset($_POST['scoringCriteriaText'])) {
+                    $patch['scoringCriteriaText'] = (string)$_POST['scoringCriteriaText'];
+                }
+                if (isset($_POST['prizesText'])) {
+                    $patch['prizesText'] = (string)$_POST['prizesText'];
+                }
                 $uploadedPdf = $this->handleFileUpload('juknis_pdf_file', ['application/pdf'], 'assets/juknis', 'juknis-' . ($slug ?: 'lomba'), 8000000);
                 if ($uploadedPdf !== null) {
                     $patch['pdfUrl'] = $uploadedPdf['relativePath'];
@@ -290,7 +306,7 @@ class UltramanController extends Controller
                 }
                 $updated = $this->webmaster->updateEventJuknis($slug, $patch);
                 if ($updated) {
-                    $this->setFlash('success', 'Link Juknis, Google Form & Brosur untuk "' . $updated['shortTitle'] . '" berhasil diperbarui.');
+                    $this->setFlash('success', 'Dokumen Juknis, Pedoman Pelaksanaan & Tautan "' . $updated['shortTitle'] . '" berhasil diperbarui.');
                 } else {
                     $this->setFlash('error', 'Cabang lomba tidak ditemukan.');
                 }
@@ -360,6 +376,27 @@ class UltramanController extends Controller
                     $this->setFlash('success', 'Username & password Webmaster berhasil diperbarui.');
                 } else {
                     $this->setFlash('error', 'Gagal memperbarui kredensial Webmaster.');
+                }
+                $this->redirectToTab('system');
+
+            case 'update_credential_key':
+                $generateNew = !empty($_POST['generate_random']);
+                $rawKey = $generateNew
+                    ? bin2hex(random_bytes(32))
+                    : str_replace(["\r", "\n", "\0"], '', trim((string)($_POST['credential_key'] ?? '')));
+                if (strlen($rawKey) < 16) {
+                    $this->setFlash('error', 'Token enkripsi KOMPAKBIMA minimal harus 16 karakter acak.');
+                    $this->redirectToTab('system');
+                }
+                $oldKeyBin = get_credential_key_binary();
+                $newKeyBin = derive_credential_key_binary($rawKey);
+                $reencryptedCount = $this->kompakbima->reencryptAllPortalPasswords($oldKeyBin, $newKeyBin);
+                $savedLocal = save_credential_key_locally($rawKey);
+                $this->webmaster->updateCredentialKey($rawKey);
+                if ($savedLocal) {
+                    $this->setFlash('success', 'Token enkripsi berhasil diperbarui ke .env, penyimpanan kunci & database (' . $reencryptedCount . ' akun dienkripsi ulang dengan aman).');
+                } else {
+                    $this->setFlash('error', 'Gagal menulis token enkripsi ke file konfigurasi.');
                 }
                 $this->redirectToTab('system');
 

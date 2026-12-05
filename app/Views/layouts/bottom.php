@@ -60,8 +60,18 @@ $hideFooter = $hideFooter ?? false;
                 CP <?= e($site['editionLabel']) ?>: <strong class="text-th-ink"><?= e($site['secretariatContactPerson'] ?? 'Bapak Komari') ?></strong>
                 (<a href="<?= e($site['secretariatWhatsappUrl'] ?? format_whatsapp_url((string)($site['secretariatPhone'] ?? ''))) ?>" target="_blank" rel="noopener noreferrer" class="text-th-accent-ink hover:underline font-mono"><?= e($site['secretariatPhone']) ?></a>)
               </p>
-              <p class="break-all">Email: <?= e($site['secretariatEmail']) ?></p>
-              <p>Instagram: <?= e($site['instagramHandle']) ?></p>
+              <?php
+                $officialWebUrl = trim((string)($site['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id'));
+                $officialWebLabel = preg_replace('#^https?://#i', '', rtrim($officialWebUrl, '/')) ?: 'mtsn6tulungagung.sch.id';
+              ?>
+              <?php if ($officialWebUrl !== ''): ?>
+                <p class="break-all">
+                  Website Resmi:
+                  <a href="<?= e($officialWebUrl) ?>" target="_blank" rel="noopener noreferrer" class="text-th-accent-ink hover:underline font-semibold">
+                    <?= e($officialWebLabel) ?>
+                  </a>
+                </p>
+              <?php endif; ?>
             </address>
           </div>
         </div>

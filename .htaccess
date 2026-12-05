@@ -13,7 +13,7 @@
   RewriteRule ^ index.php [L,QSA]
 </IfModule>
 
-<FilesMatch "^(\.(env|htaccess)|package\.json|server\.ts|metadata\.json|schema\.sql)">
+<FilesMatch "^(\.env.*|\.htaccess|package\.json|server\.ts|metadata\.json|schema\.sql|bun\.lock|README\.md)">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

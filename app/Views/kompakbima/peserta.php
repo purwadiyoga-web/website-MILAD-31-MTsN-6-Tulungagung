@@ -212,7 +212,7 @@ document.addEventListener('DOMContentLoaded', function () {
         '</section>' +
 
         '<section class="lg:col-span-5 rounded-2xl bg-th-surface/90 dark:bg-th-surface/70 border border-th-border p-6">' +
-          '<h2 class="font-heading font-extrabold text-base text-th-ink mb-1">Bukti Pembayaran (Rp 25.000)</h2>' +
+          '<h2 class="font-heading font-extrabold text-base text-th-ink mb-1">Bukti Pembayaran (Rp 30.000)</h2>' +
           '<p class="text-xs text-th-ink-muted mb-4">Nomor Tes baru dapat diunduh setelah bukti pembayaran diunggah.</p>' +
           '<input id="input-upload-proof" type="file" accept="image/jpeg,image/png,application/pdf" class="block w-full text-xs text-th-ink-muted file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-heading file:font-bold file:bg-brand-mint file:text-brand-darker hover:file:bg-brand-mintHover cursor-pointer" />' +
           proofPreview +

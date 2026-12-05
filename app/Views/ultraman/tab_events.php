@@ -8,7 +8,7 @@ $formEv = $isEditMode ? $editingEvent : [
     'slug' => '',
     'isStandalonePortal' => false,
     'isVisible' => true,
-    'registrationStatus' => 'open',
+    'registrationStatus' => 'upcoming',
     'executionStatus' => 'upcoming',
     'title' => '',
     'shortTitle' => '',
@@ -48,9 +48,16 @@ $formEv = $isEditMode ? $editingEvent : [
         'imageUrl' => '',
         'highlights' => [],
     ],
+    'partner' => [
+        'name' => '',
+        'logoUrl' => '',
+    ],
 ];
 $quickStepsText = implode("\n", (array)($formEv['registration']['quickSteps'] ?? []));
 $highlightsText = implode("\n", (array)($formEv['brosur']['highlights'] ?? []));
+$generalRulesText = WebmasterModel::formatGeneralRulesText((array)($formEv['juknis']['generalRules'] ?? []));
+$scoringCriteriaText = WebmasterModel::formatScoringCriteriaText((array)($formEv['juknis']['scoringCriteria'] ?? []));
+$prizesText = WebmasterModel::formatPrizesText((array)($formEv['juknis']['prizes'] ?? []));
 $existingRuleCount = count((array)($formEv['juknis']['generalRules'] ?? []));
 ?>
 
@@ -122,6 +129,11 @@ $existingRuleCount = count((array)($formEv['juknis']['generalRules'] ?? []));
             <div class="flex flex-wrap gap-1.5 pt-0.5">
               <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold <?= e($regMeta['badgeClass']) ?>"><?= e($regMeta['label']) ?></span>
               <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold <?= e($execMeta['badgeClass']) ?>"><?= e($execMeta['label']) ?></span>
+              <?php if (!empty($ev['registration']['autoScheduleEnabled'])): ?>
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[10px] font-bold text-indigo-800 dark:text-indigo-200">
+                  Otomatis: <?= e(str_replace('T', ' ', (string)($ev['registration']['autoOpenAt'] ?? '-'))) ?> → <?= e(str_replace('T', ' ', (string)($ev['registration']['autoCloseAt'] ?? '-'))) ?> WIB
+                </span>
+              <?php endif; ?>
             </div>
           </div>
 
@@ -305,11 +317,11 @@ $existingRuleCount = count((array)($formEv['juknis']['generalRules'] ?? []));
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Waktu Otomatis Buka (Tanggal &amp; Jam)</label>
+            <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Waktu Otomatis Buka (Tanggal &amp; Jam WIB)</label>
             <input name="autoOpenAt" type="datetime-local" value="<?= e($formEv['registration']['autoOpenAt'] ?? '') ?>" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" />
           </div>
           <div>
-            <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Waktu Otomatis Tutup (Tanggal &amp; Jam)</label>
+            <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Waktu Otomatis Tutup (Tanggal &amp; Jam WIB)</label>
             <input name="autoCloseAt" type="datetime-local" value="<?= e($formEv['registration']['autoCloseAt'] ?? '') ?>" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" />
           </div>
         </div>
@@ -422,24 +434,82 @@ $existingRuleCount = count((array)($formEv['juknis']['generalRules'] ?? []));
         </label>
       </div>
 
-      <!-- Langkah Pendaftaran, Highlight Brosur & Ketentuan -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-th-border">
+      <!-- Rekanan / Partner Lomba -->
+      <div class="rounded-xl bg-th-surface-alt/60 border border-th-border p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-accent-ink">Rekanan / Sponsor Cabang Lomba (Opsional)</p>
+            <p class="text-[11px] text-th-ink-muted">Kosongkan kolom di bawah ini jika cabang lomba tidak memiliki rekanan — tidak akan ditampilkan di website.</p>
+          </div>
+          <?php if (!empty($formEv['partner']['logoUrl'])): ?>
+            <span class="inline-flex items-center justify-center px-3 py-1 rounded-lg bg-white border border-th-border shadow-xs">
+              <img src="<?= e(resolve_media_url((string)$formEv['partner']['logoUrl'])) ?>" alt="Preview logo rekanan" class="h-7 w-auto max-w-[140px] object-contain" />
+            </span>
+          <?php endif; ?>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Nama Rekanan / Partner</label>
+            <input name="partnerName" type="text" value="<?= e($formEv['partner']['name'] ?? '') ?>" placeholder="Contoh: Genza Education cabang Kalangbret..." class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Link / Path Logo Rekanan</label>
+            <input name="partnerLogoUrl" type="text" value="<?= e($formEv['partner']['logoUrl'] ?? '') ?>" placeholder="https://... atau assets/images/..." class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Atau Upload Logo Rekanan (Max 2.5 MB)</label>
+            <input name="partner_logo_file" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-xs text-th-ink-muted file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Langkah Pendaftaran & Highlight Brosur -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-th-border">
         <div>
           <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Alur Pendaftaran (1 Baris = 1 Poin)</label>
           <textarea name="quickStepsText" rows="4" placeholder="1. Siapkan berkas...&#10;2. Isi formulir pendaftaran..." class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink"><?= e($quickStepsText) ?></textarea>
         </div>
         <div>
           <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Poin Highlight Brosur (1 Baris = 1 Poin)</label>
-          <textarea name="highlightsText" rows="4" placeholder="Trophy & Sertifikat&#10;Tingkat SD/MI Sederajat..." class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink"><?= e($highlightsText) ?></textarea>
+          <textarea name="highlightsText" rows="4" placeholder="Trophy &amp; Sertifikat&#10;Tingkat SD/MI Sederajat..." class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink"><?= e($highlightsText) ?></textarea>
         </div>
+      </div>
+
+      <!-- Konten Pedoman Pelaksanaan / Juknis (Ditampilkan di Halaman Event) -->
+      <div class="rounded-2xl bg-th-surface-alt/60 border border-th-border p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-th-border pb-3">
+          <div>
+            <p class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-accent-ink">Isi Pedoman Pelaksanaan (Halaman Event)</p>
+            <h3 class="font-heading font-extrabold text-sm text-th-ink">Ketentuan &amp; Teknis, Kriteria Penilaian, serta Hadiah</h3>
+          </div>
+          <?php if ($existingRuleCount > 0): ?>
+            <span class="px-2.5 py-1 rounded-full bg-brand-mint/15 border border-brand-mint/35 text-[11px] font-bold text-th-accent-ink"><?= $existingRuleCount ?> Bab Ketentuan Tersimpan</span>
+          <?php endif; ?>
+        </div>
+
         <div>
           <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">
-            Ringkasan Aturan Juknis
-            <?php if ($existingRuleCount > 0): ?>
-              <span class="text-th-accent-ink">(<?= $existingRuleCount ?> bab tersimpan)</span>
-            <?php endif; ?>
+            Ketentuan &amp; Teknis Pelaksanaan
+            <span class="font-normal text-th-ink-muted">(Awali judul bab dengan <code class="text-th-accent-ink">## Judul Bab</code>, lalu 1 baris = 1 poin)</span>
           </label>
-          <textarea name="generalRulesLines" rows="4" placeholder="<?= $existingRuleCount > 0 ? 'Biarkan kosong agar rincian ' . $existingRuleCount . ' bab Juknis tetap terjaga, atau isi baris baru untuk menggantinya.' : 'Isi ketentuan lomba (1 baris = 1 poin)...' ?>" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink"></textarea>
+          <textarea name="generalRulesText" rows="10" placeholder="## Ketentuan Umum&#10;Peserta adalah siswa aktif SD/MI...&#10;&#10;## Teknis Perlombaan&#10;Durasi tampil maksimal 10 menit..." class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink font-mono leading-relaxed"><?= e($generalRulesText) ?></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">
+              Kriteria Penilaian
+              <span class="font-normal text-th-ink-muted">(Format: <code class="text-th-accent-ink">Aspek | Bobot | Indikator</code>)</span>
+            </label>
+            <textarea name="scoringCriteriaText" rows="5" placeholder="Vokal (Suara &amp; Lagu) | 40% | Keutuhan &amp; Power Suara...&#10;Adab dan Syair | 25% | Muro'atul kalimat..." class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink font-mono leading-relaxed"><?= e($scoringCriteriaText) ?></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">
+              Hadiah &amp; Penghargaan
+              <span class="font-normal text-th-ink-muted">(Format: <code class="text-th-accent-ink">Peringkat / Juara | Hadiah</code>)</span>
+            </label>
+            <textarea name="prizesText" rows="5" placeholder="Juara 1, 2 &amp; 3 | Tropi + Sertifikat + Uang Pembinaan&#10;Juara Harapan 1, 2 &amp; 3 | Piagam Penghargaan" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2.5 text-xs text-th-ink font-mono leading-relaxed"><?= e($prizesText) ?></textarea>
+          </div>
         </div>
       </div>
 

@@ -236,11 +236,32 @@ function is_credential_key_configured(): bool
     return strlen($configured) >= 16;
 }
 
+function get_credential_key_source_value(): string
+{
+    $configured = env_val('KOMPAKBIMA_CREDENTIAL_KEY');
+    if (strlen($configured) >= 16) {
+        return $configured;
+    }
+    $keyFile = STORAGE_DIR . '/.credential.key';
+    if (is_file($keyFile) && is_readable($keyFile)) {
+        $raw = trim((string)file_get_contents($keyFile));
+        if (strlen($raw) >= 16) {
+            return $raw;
+        }
+    }
+    return '';
+}
+
+function derive_credential_key_binary(string $secret): string
+{
+    return hash('sha256', $secret, true);
+}
+
 function get_credential_key_binary(): string
 {
     $configured = env_val('KOMPAKBIMA_CREDENTIAL_KEY');
     if (strlen($configured) >= 16) {
-        return hash('sha256', $configured, true);
+        return derive_credential_key_binary($configured);
     }
 
     if (!is_dir(STORAGE_DIR)) {
@@ -263,9 +284,94 @@ function get_credential_key_binary(): string
     return (string)hex2bin($randomHex);
 }
 
-function encrypt_portal_password(string $plainText): string
+function write_local_env_vars(array $updates): bool
 {
-    if (!function_exists('openssl_encrypt')) {
+    $envPath = BASE_DIR . '/.env';
+    $examplePath = BASE_DIR . '/.env.example';
+    $content = '';
+    if (is_file($envPath) && is_readable($envPath)) {
+        $content = (string)file_get_contents($envPath);
+    } elseif (is_file($examplePath) && is_readable($examplePath)) {
+        $content = (string)file_get_contents($examplePath);
+    }
+
+    $lines = $content !== '' ? preg_split("/\r\n|\n|\r/", $content) : [];
+    if (!is_array($lines)) {
+        $lines = [];
+    }
+
+    $sanitizedUpdates = [];
+    foreach ($updates as $k => $v) {
+        $cleanKey = preg_replace('/[^A-Z0-9_]/', '', strtoupper((string)$k)) ?? '';
+        if ($cleanKey === '') {
+            continue;
+        }
+        $cleanVal = str_replace(["\r", "\n", "\0"], '', trim((string)$v));
+        $sanitizedUpdates[$cleanKey] = $cleanVal;
+    }
+
+    $seen = [];
+    $newLines = [];
+    foreach ($lines as $line) {
+        $trimmed = trim((string)$line);
+        if ($trimmed !== '' && !str_starts_with($trimmed, '#') && str_contains($trimmed, '=')) {
+            $pos = strpos($trimmed, '=');
+            $key = trim(substr($trimmed, 0, $pos));
+            if (array_key_exists($key, $sanitizedUpdates)) {
+                $val = $sanitizedUpdates[$key];
+                $needsQuote = preg_match('/[\s#"\']/', $val) === 1;
+                $formattedVal = $needsQuote ? ('"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $val) . '"') : $val;
+                $newLines[] = $key . '=' . $formattedVal;
+                $seen[$key] = true;
+                continue;
+            }
+        }
+        $newLines[] = $line;
+    }
+
+    foreach ($sanitizedUpdates as $key => $val) {
+        if (!isset($seen[$key])) {
+            $needsQuote = preg_match('/[\s#"\']/', $val) === 1;
+            $formattedVal = $needsQuote ? ('"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $val) . '"') : $val;
+            $newLines[] = $key . '=' . $formattedVal;
+        }
+    }
+
+    $finalContent = rtrim(implode("\n", $newLines), "\n") . "\n";
+    $written = @file_put_contents($envPath, $finalContent, LOCK_EX);
+    if ($written === false) {
+        return false;
+    }
+    @chmod($envPath, 0600);
+    foreach ($sanitizedUpdates as $key => $val) {
+        putenv("{$key}={$val}");
+        $_ENV[$key] = $val;
+    }
+    return true;
+}
+
+function save_credential_key_locally(string $newSecret): bool
+{
+    $cleanSecret = str_replace(["\r", "\n", "\0"], '', trim($newSecret));
+    if (strlen($cleanSecret) < 16) {
+        return false;
+    }
+    $envSaved = write_local_env_vars(['KOMPAKBIMA_CREDENTIAL_KEY' => $cleanSecret]);
+    if (!is_dir(STORAGE_DIR)) {
+        @mkdir(STORAGE_DIR, 0750, true);
+    }
+    $keyFile = STORAGE_DIR . '/.credential.key';
+    $keyHex = bin2hex(derive_credential_key_binary($cleanSecret));
+    $fileSaved = @file_put_contents($keyFile, $keyHex, LOCK_EX) !== false;
+    @chmod($keyFile, 0600);
+    putenv("KOMPAKBIMA_CREDENTIAL_KEY={$cleanSecret}");
+    $_ENV['KOMPAKBIMA_CREDENTIAL_KEY'] = $cleanSecret;
+    return $envSaved || $fileSaved;
+}
+
+function encrypt_portal_password_with_key(string $plainText, string $keyBin): string
+{
+    if (!function_exists('openssl_encrypt') || strlen($keyBin) !== 32) {
         return '';
     }
     $iv = random_bytes(12);
@@ -273,7 +379,7 @@ function encrypt_portal_password(string $plainText): string
     $cipherRaw = openssl_encrypt(
         $plainText,
         'aes-256-gcm',
-        get_credential_key_binary(),
+        $keyBin,
         OPENSSL_RAW_DATA,
         $iv,
         $tag,
@@ -286,9 +392,9 @@ function encrypt_portal_password(string $plainText): string
     return bin2hex($iv) . ':' . bin2hex($tag) . ':' . bin2hex($cipherRaw);
 }
 
-function decrypt_portal_password(?string $payload): ?string
+function decrypt_portal_password_with_key(?string $payload, string $keyBin): ?string
 {
-    if (!$payload || !is_string($payload) || !function_exists('openssl_decrypt')) {
+    if (!$payload || !is_string($payload) || !function_exists('openssl_decrypt') || strlen($keyBin) !== 32) {
         return null;
     }
     $parts = explode(':', $payload);
@@ -307,12 +413,22 @@ function decrypt_portal_password(?string $payload): ?string
     $plain = openssl_decrypt(
         $cipherRaw,
         'aes-256-gcm',
-        get_credential_key_binary(),
+        $keyBin,
         OPENSSL_RAW_DATA,
         $iv,
         $tag
     );
     return $plain === false ? null : $plain;
+}
+
+function encrypt_portal_password(string $plainText): string
+{
+    return encrypt_portal_password_with_key($plainText, get_credential_key_binary());
+}
+
+function decrypt_portal_password(?string $payload): ?string
+{
+    return decrypt_portal_password_with_key($payload, get_credential_key_binary());
 }
 
 function get_session_auth(): ?array

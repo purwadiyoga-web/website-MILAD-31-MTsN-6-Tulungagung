@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+date_default_timezone_set('Asia/Jakarta');
+
 define('BASE_DIR', dirname(__DIR__, 2));
 define('APP_DIR', BASE_DIR . '/app');
 define('VIEWS_DIR', APP_DIR . '/Views');
@@ -38,7 +40,8 @@ function load_local_env(string $envFile): void
             (str_starts_with($val, "'") && str_ends_with($val, "'"))) {
             $val = substr($val, 1, -1);
         }
-        if (getenv($key) === false) {
+        $existing = getenv($key);
+        if ($existing === false || (trim((string)$existing) === '' && $val !== '')) {
             putenv("{$key}={$val}");
             $_ENV[$key] = $val;
         }

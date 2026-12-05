@@ -114,6 +114,7 @@ $nextNum = (int)($site['miladNumber'] ?? 31) + 1;
       <input type="hidden" name="secretariatPhone" value="<?= e($site['secretariatPhone'] ?? '') ?>" />
       <input type="hidden" name="secretariatEmail" value="<?= e($site['secretariatEmail'] ?? '') ?>" />
       <input type="hidden" name="instagramHandle" value="<?= e($site['instagramHandle'] ?? '') ?>" />
+      <input type="hidden" name="officialWebsite" value="<?= e($site['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id') ?>" />
       <input type="hidden" name="address" value="<?= e($site['address'] ?? '') ?>" />
       <input type="hidden" name="whatsappGroupLabel" value="<?= e($site['whatsappGroupLabel'] ?? '') ?>" />
       <input type="hidden" name="whatsappGroupUrl" value="<?= e($site['whatsappGroupUrl'] ?? '') ?>" />

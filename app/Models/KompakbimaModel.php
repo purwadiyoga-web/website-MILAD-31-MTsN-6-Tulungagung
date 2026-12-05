@@ -43,7 +43,7 @@ class KompakbimaModel
             'coordinators' => [],
             'participants' => [],
             'settings' => [
-                'registrationOpen' => true,
+                'registrationOpen' => false,
                 'examLink' => '',
                 'examLinkEnabled' => false,
                 'updatedAt' => gmdate('c'),
@@ -425,8 +425,12 @@ class KompakbimaModel
         $s = $state ? $state['settings'] : $this->readState()['settings'];
         $ev = function_exists('get_event_by_slug') ? get_event_by_slug('kompakbima', true) : null;
         $regOpen = (bool)$s['registrationOpen'];
-        if (is_array($ev) && isset($ev['registrationStatus']) && $ev['registrationStatus'] !== 'open') {
-            $regOpen = false;
+        if (is_array($ev) && isset($ev['registrationStatus'])) {
+            if (!empty($ev['registration']['autoScheduleEnabled'])) {
+                $regOpen = ($ev['registrationStatus'] === 'open');
+            } elseif ($ev['registrationStatus'] !== 'open') {
+                $regOpen = false;
+            }
         }
         return [
             'registrationOpen' => $regOpen,
@@ -434,10 +438,12 @@ class KompakbimaModel
             'verificationPeriodLabel' => $ev['schedule']['technicalMeeting'] ?? '19 – 21 Januari 2027',
             'testDateLabel' => $ev['schedule']['competitionDate'] ?? '24 Januari 2027',
             'subjects' => ['Bahasa Indonesia', 'IPA', 'Matematika', 'Pendidikan Agama'],
-            'feeAmount' => 25000,
+            'feeAmount' => 30000,
             'goldenTicketQuota' => 200,
             'examLink' => (string)($s['examLink'] ?? ''),
             'examLinkEnabled' => (bool)($s['examLinkEnabled'] ?? false),
+            'whatsappGroupUrl' => (string)($ev['registration']['whatsappGroupUrl'] ?? ''),
+            'whatsappGroupLabel' => (string)($ev['registration']['whatsappGroupLabel'] ?? 'Grup WA Info KOMPAKBIMA'),
         ];
     }
 
@@ -1119,6 +1125,46 @@ class KompakbimaModel
             }
             $state['settings']['updatedAt'] = gmdate('c');
             return $this->getSettings($state);
+        });
+    }
+
+    public function reencryptAllPortalPasswords(string $oldKeyBin, string $newKeyBin): int
+    {
+        return $this->withLockedState(function (array &$state) use ($oldKeyBin, $newKeyBin): int {
+            $count = 0;
+            foreach ($state['coordinators'] as &$c) {
+                $enc = $c['portalPasswordEncrypted'] ?? null;
+                if (!is_string($enc) || $enc === '') {
+                    continue;
+                }
+                $plain = decrypt_portal_password_with_key($enc, $oldKeyBin);
+                if ($plain === null) {
+                    $plain = decrypt_portal_password_with_key($enc, $newKeyBin);
+                }
+                if ($plain !== null) {
+                    $c['portalPasswordEncrypted'] = encrypt_portal_password_with_key($plain, $newKeyBin);
+                    $count++;
+                }
+            }
+            unset($c);
+
+            foreach ($state['participants'] as &$p) {
+                $enc = $p['portalPasswordEncrypted'] ?? null;
+                if (!is_string($enc) || $enc === '') {
+                    continue;
+                }
+                $plain = decrypt_portal_password_with_key($enc, $oldKeyBin);
+                if ($plain === null) {
+                    $plain = decrypt_portal_password_with_key($enc, $newKeyBin);
+                }
+                if ($plain !== null) {
+                    $p['portalPasswordEncrypted'] = encrypt_portal_password_with_key($plain, $newKeyBin);
+                    $count++;
+                }
+            }
+            unset($p);
+
+            return $count;
         });
     }
 }

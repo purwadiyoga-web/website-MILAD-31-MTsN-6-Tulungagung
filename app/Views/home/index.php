@@ -108,13 +108,31 @@ require __DIR__ . '/../layouts/top.php';
             <?= e($ev['summary']) ?>
           </p>
         </a>
-        <div class="pt-3 border-t border-th-border/40 text-center shrink-0">
+        <div class="pt-3 border-t border-th-border/40 text-center shrink-0 space-y-2.5">
           <a href="<?= e(app_url($ev['routePath'])) ?>" class="inline-flex items-center justify-center gap-2.5 text-xs font-heading font-bold tracking-wide text-th-ink/85 hover:text-th-accent-ink transition-colors">
             <span><?= !empty($ev['isStandalonePortal']) ? 'Buka Portal KOMPAKBIMA' : 'Juknis, Brosur & Daftar' ?></span>
             <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-th-surface-alt border border-th-border text-th-ink/90 group-hover:bg-brand-mint group-hover:border-brand-mint group-hover:text-brand-darker transition-colors duration-200">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
             </span>
           </a>
+          <?php
+            $pName = trim((string)($ev['partner']['name'] ?? ''));
+            $pLogoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
+            $pLogoUrl = $pLogoRaw !== '' ? resolve_media_url($pLogoRaw) : '';
+          ?>
+          <?php if ($pName !== '' || $pLogoUrl !== ''): ?>
+            <div class="pt-2 border-t border-th-border/30 flex flex-wrap items-center justify-center gap-2">
+              <span class="text-[10px] font-heading font-semibold uppercase tracking-wider text-th-ink-subtle">Rekanan:</span>
+              <?php if ($pLogoUrl !== ''): ?>
+                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-white border border-th-border">
+                  <img src="<?= e($pLogoUrl) ?>" alt="<?= e($pName !== '' ? $pName : 'Logo Rekanan') ?>" class="h-4 w-auto max-w-[90px] object-contain" loading="lazy" />
+                </span>
+              <?php endif; ?>
+              <?php if ($pName !== ''): ?>
+                <span class="text-[10px] font-heading font-bold text-th-ink-muted leading-tight"><?= e($pName) ?></span>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
         </div>
       </div>
     <?php endforeach; ?>
@@ -155,13 +173,31 @@ require __DIR__ . '/../layouts/top.php';
               <?= e($ev['summary']) ?>
             </p>
           </a>
-          <div class="pt-3 border-t border-th-border/40 text-center shrink-0">
+          <div class="pt-3 border-t border-th-border/40 text-center shrink-0 space-y-2.5">
             <a href="<?= e(app_url($ev['routePath'])) ?>" class="inline-flex items-center justify-center gap-2.5 text-xs font-heading font-bold tracking-wide text-th-ink/85 hover:text-th-accent-ink transition-colors">
               <span><?= !empty($ev['isStandalonePortal']) ? 'Buka Portal KOMPAKBIMA' : 'Juknis, Brosur & Daftar' ?></span>
               <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-th-surface-alt border border-th-border text-th-ink/90 group-hover:bg-brand-mint group-hover:border-brand-mint group-hover:text-brand-darker transition-colors duration-200">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </span>
             </a>
+            <?php
+              $pName = trim((string)($ev['partner']['name'] ?? ''));
+              $pLogoRaw = trim((string)($ev['partner']['logoUrl'] ?? ''));
+              $pLogoUrl = $pLogoRaw !== '' ? resolve_media_url($pLogoRaw) : '';
+            ?>
+            <?php if ($pName !== '' || $pLogoUrl !== ''): ?>
+              <div class="pt-2 border-t border-th-border/30 flex flex-wrap items-center justify-center gap-2">
+                <span class="text-[10px] font-heading font-semibold uppercase tracking-wider text-th-ink-subtle">Rekanan:</span>
+                <?php if ($pLogoUrl !== ''): ?>
+                  <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-white border border-th-border">
+                    <img src="<?= e($pLogoUrl) ?>" alt="<?= e($pName !== '' ? $pName : 'Logo Rekanan') ?>" class="h-4 w-auto max-w-[90px] object-contain" loading="lazy" />
+                  </span>
+                <?php endif; ?>
+                <?php if ($pName !== ''): ?>
+                  <span class="text-[10px] font-heading font-bold text-th-ink-muted leading-tight"><?= e($pName) ?></span>
+                <?php endif; ?>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
       <?php endforeach; ?>

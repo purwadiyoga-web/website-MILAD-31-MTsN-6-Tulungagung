@@ -81,6 +81,39 @@ declare(strict_types=1);
             </div>
           </div>
 
+          <?php
+            $evRulesText = WebmasterModel::formatGeneralRulesText((array)($ev['juknis']['generalRules'] ?? []));
+            $evCriteriaText = WebmasterModel::formatScoringCriteriaText((array)($ev['juknis']['scoringCriteria'] ?? []));
+            $evPrizesText = WebmasterModel::formatPrizesText((array)($ev['juknis']['prizes'] ?? []));
+            $evRuleCount = count((array)($ev['juknis']['generalRules'] ?? []));
+          ?>
+          <details class="rounded-xl bg-th-surface border border-th-border p-3.5 group">
+            <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-heading font-bold text-th-ink select-none">
+              <span>Edit Konten Pedoman Pelaksanaan (Ketentuan, Penilaian &amp; Hadiah)</span>
+              <span class="text-[11px] font-semibold text-th-accent-ink shrink-0"><?= $evRuleCount ?> bab · Buka Editor ▾</span>
+            </summary>
+            <div class="mt-3 pt-3 border-t border-th-border space-y-3">
+              <div>
+                <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">
+                  Ketentuan &amp; Teknis (<code class="text-th-accent-ink">## Judul Bab</code> + 1 baris = 1 poin)
+                </label>
+                <textarea name="generalRulesText" rows="7" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-2 text-[11px] text-th-ink font-mono leading-relaxed"><?= e($evRulesText) ?></textarea>
+              </div>
+              <div>
+                <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">
+                  Kriteria Penilaian (<code class="text-th-accent-ink">Aspek | Bobot | Indikator</code>)
+                </label>
+                <textarea name="scoringCriteriaText" rows="3" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-2 text-[11px] text-th-ink font-mono leading-relaxed"><?= e($evCriteriaText) ?></textarea>
+              </div>
+              <div>
+                <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">
+                  Hadiah &amp; Penghargaan (<code class="text-th-accent-ink">Peringkat / Juara | Hadiah</code>)
+                </label>
+                <textarea name="prizesText" rows="3" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-2 text-[11px] text-th-ink font-mono leading-relaxed"><?= e($evPrizesText) ?></textarea>
+              </div>
+            </div>
+          </details>
+
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-th-ink cursor-pointer">
               <input type="checkbox" name="isJuknisReady" value="1" <?= !empty($ev['juknis']['isJuknisReady']) ? 'checked' : '' ?> class="w-4 h-4 accent-emerald-500" />

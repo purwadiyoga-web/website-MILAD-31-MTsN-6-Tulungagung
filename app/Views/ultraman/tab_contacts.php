@@ -22,21 +22,17 @@ declare(strict_types=1);
           <input name="secretariatPhone" type="tel" required value="<?= e($site['secretariatPhone'] ?? '') ?>" placeholder="085856937701" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
         </div>
         <div>
-          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Email Sekretariat</label>
-          <input name="secretariatEmail" type="email" value="<?= e($site['secretariatEmail'] ?? '') ?>" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
+          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Website Resmi Utama Madrasah (Footer)</label>
+          <input name="officialWebsite" type="text" value="<?= e($site['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id') ?>" placeholder="https://mtsn6tulungagung.sch.id" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Instagram Madrasah</label>
-          <input name="instagramHandle" type="text" value="<?= e($site['instagramHandle'] ?? '') ?>" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
-        </div>
-        <div>
-          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Alamat Sekretariat</label>
-          <input name="address" type="text" value="<?= e($site['address'] ?? '') ?>" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
-        </div>
+      <div>
+        <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Alamat Sekretariat</label>
+        <input name="address" type="text" value="<?= e($site['address'] ?? '') ?>" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
       </div>
+      <input type="hidden" name="secretariatEmail" value="<?= e($site['secretariatEmail'] ?? '') ?>" />
+      <input type="hidden" name="instagramHandle" value="<?= e($site['instagramHandle'] ?? '') ?>" />
 
       <div class="rounded-xl bg-th-surface-alt/70 border border-th-border p-4 space-y-3">
         <label class="flex items-center gap-2.5 text-xs font-heading font-bold text-th-ink cursor-pointer">
