@@ -10,7 +10,8 @@ $loadKompakbimaLibs = $loadKompakbimaLibs ?? false;
 
 $isHome = $currentPath === '/';
 $isKompakbima = str_starts_with($currentPath, '/kompakbima');
-$faviconRaw = !empty($site['logoUrl']) ? (string)$site['logoUrl'] : 'assets/images/logo-milad-31.png';
+$logoRaw = !empty($site['logoUrl']) ? (string)$site['logoUrl'] : 'assets/images/logo-milad-31.png';
+$faviconRaw = ($logoRaw === 'assets/images/logo-milad-31.png') ? 'assets/images/favicon.png' : $logoRaw;
 $faviconUrl = resolve_media_url($faviconRaw);
 ?>
 <!doctype html>
@@ -24,7 +25,7 @@ $faviconUrl = resolve_media_url($faviconRaw);
     <meta property="og:description" content="<?= e($pageDescription) ?>" />
     <meta property="og:type" content="website" />
     <?php if ($faviconUrl !== ''): ?>
-      <link rel="icon" href="<?= e($faviconUrl) ?>" />
+      <link rel="icon" type="image/png" href="<?= e($faviconUrl) ?>" />
       <link rel="shortcut icon" href="<?= e($faviconUrl) ?>" />
       <link rel="apple-touch-icon" href="<?= e($faviconUrl) ?>" />
       <meta property="og:image" content="<?= e($faviconUrl) ?>" />
