@@ -685,6 +685,37 @@
             }
             ctx.putImageData(imgData, 0, 0);
           }
+          if (opts.trimBlank) {
+            var trimData = ctx.getImageData(0, 0, w, h).data;
+            var minX = w, minY = h, maxX = -1, maxY = -1;
+            for (var ty = 0; ty < h; ty++) {
+              for (var tx = 0; tx < w; tx++) {
+                if (trimData[(ty * w + tx) * 4 + 3] > 12) {
+                  if (tx < minX) minX = tx;
+                  if (tx > maxX) maxX = tx;
+                  if (ty < minY) minY = ty;
+                  if (ty > maxY) maxY = ty;
+                }
+              }
+            }
+            if (maxX >= minX && maxY >= minY) {
+              var pad = 3;
+              var cx0 = Math.max(0, minX - pad);
+              var cy0 = Math.max(0, minY - pad);
+              var cw = Math.min(w - cx0, (maxX - minX + 1) + pad * 2);
+              var ch = Math.min(h - cy0, (maxY - minY + 1) + pad * 2);
+              if (cw > 0 && ch > 0) {
+                var trimmed = document.createElement('canvas');
+                trimmed.width = cw;
+                trimmed.height = ch;
+                var tctx = trimmed.getContext('2d');
+                if (tctx) {
+                  tctx.drawImage(canvas, cx0, cy0, cw, ch, 0, 0, cw, ch);
+                  return resolve({ canvas: trimmed, width: cw, height: ch });
+                }
+              }
+            }
+          }
           resolve({ canvas: canvas, width: w, height: h });
         } catch (e) {
           resolve(null);
@@ -775,12 +806,12 @@
       loadCertificateAsset(cfg.madrasahLogoUrl || 'assets/images/cert/logo-mtsn6.png', { maxDim: 420 }),
       loadCertificateAsset(cfg.miladLogoUrl || 'assets/images/favicon.png', { maxDim: 420, circular: true }),
       loadCertificateAsset(partnerSrc, { maxDim: 480 }),
-      loadCertificateAsset(ketua.stampUrl, { maxDim: 560, keyWhite: true }),
-      loadCertificateAsset(ketua.signatureUrl, { maxDim: 560, keyWhite: true }),
-      loadCertificateAsset(kepala.stampUrl, { maxDim: 560, keyWhite: true }),
-      loadCertificateAsset(kepala.signatureUrl, { maxDim: 560, keyWhite: true }),
-      loadCertificateAsset(rekanan.stampUrl, { maxDim: 560, keyWhite: true }),
-      loadCertificateAsset(rekanan.signatureUrl, { maxDim: 560, keyWhite: true })
+      loadCertificateAsset(ketua.stampUrl, { maxDim: 900, keyWhite: true, trimBlank: true }),
+      loadCertificateAsset(ketua.signatureUrl, { maxDim: 900, keyWhite: true, trimBlank: true }),
+      loadCertificateAsset(kepala.stampUrl, { maxDim: 900, keyWhite: true, trimBlank: true }),
+      loadCertificateAsset(kepala.signatureUrl, { maxDim: 900, keyWhite: true, trimBlank: true }),
+      loadCertificateAsset(rekanan.stampUrl, { maxDim: 900, keyWhite: true, trimBlank: true }),
+      loadCertificateAsset(rekanan.signatureUrl, { maxDim: 900, keyWhite: true, trimBlank: true })
     ]);
 
     return {
@@ -1114,11 +1145,11 @@
     });
 
     // 6. Tanggal & 3 Penandatangan (Ketua Panitia, Kepala Madrasah, Branch Manager Genza)
-    // Skala A4 Landscape 2480x1754 (~212 DPI): 14 pt = ~41 px
-    var footerTopY = boxY + cardH + 78;
+    // Skala A4 Landscape 2480x1754 (~212 DPI): 12 pt = ~35 px
+    var footerTopY = boxY + cardH + 122;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#475569';
-    ctx.font = '600 34px "Open Sans", Arial, sans-serif';
+    ctx.font = '600 30px "Open Sans", Arial, sans-serif';
     ctx.fillText(String(cfg.cityDate || 'Tulungagung, 24 Januari 2027'), W / 2, footerTopY);
 
     var ketuaCfg = cfg.ketuaPanitia || {};
@@ -1127,7 +1158,7 @@
 
     var cols = [
       {
-        cx: 565,
+        cx: 540,
         role: ketuaCfg.roleLabel || 'Ketua Panitia KOMPAKBIMA',
         sub: '',
         name: ketuaCfg.name || 'Fatatik Nuriana',
@@ -1145,7 +1176,7 @@
         ttd: loadedAssets.kepalaTtd
       },
       {
-        cx: W - 565,
+        cx: W - 540,
         role: rekananCfg.roleLabel || 'Branch Manager Genza Education',
         sub: rekananCfg.subLabel || 'Cabang Kalangbret, Kabupaten Tulungagung',
         name: rekananCfg.name || 'Atik Agustina, M.Pd',
@@ -1155,62 +1186,66 @@
       }
     ];
 
-    var roleY = footerTopY + 150;
+    var roleY = footerTopY + 130;
     cols.forEach(function (col) {
       ctx.textAlign = 'center';
       ctx.fillStyle = isGolden ? '#1e1338' : '#334155';
-      ctx.font = '700 41px Montserrat, Arial, sans-serif';
-      ctx.fillText(col.role, col.cx, roleY, 640);
+      ctx.font = '700 35px Montserrat, Arial, sans-serif';
+      ctx.fillText(col.role, col.cx, roleY, 620);
 
       if (col.sub) {
         ctx.fillStyle = '#64748b';
-        ctx.font = '600 27px "Open Sans", Arial, sans-serif';
-        ctx.fillText(col.sub, col.cx, roleY + 34, 620);
+        ctx.font = '600 25px "Open Sans", Arial, sans-serif';
+        ctx.fillText(col.sub, col.cx, roleY + 30, 600);
       }
 
       var nameY = roleY + 356;
       ctx.fillStyle = '#111827';
-      ctx.font = '800 41px Montserrat, Arial, sans-serif';
-      ctx.fillText(col.name, col.cx, nameY, 580);
+      ctx.font = '800 35px Montserrat, Arial, sans-serif';
+      ctx.fillText(col.name, col.cx, nameY, 540);
 
       // Garis bawah nama
-      var nw = Math.min(580, Math.max(320, ctx.measureText(col.name).width + 36));
+      var nw = Math.min(540, Math.max(300, ctx.measureText(col.name).width + 36));
       ctx.strokeStyle = isGolden ? '#5b2c86' : '#94a3b8';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(col.cx - nw / 2, nameY + 14);
-      ctx.lineTo(col.cx + nw / 2, nameY + 14);
+      ctx.moveTo(col.cx - nw / 2, nameY + 12);
+      ctx.lineTo(col.cx + nw / 2, nameY + 12);
       ctx.stroke();
 
       if (col.nip && String(col.nip).trim() !== '') {
         ctx.fillStyle = '#475569';
-        ctx.font = '600 31px Montserrat, monospace, sans-serif';
-        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 48, 580);
+        ctx.font = '600 27px Montserrat, monospace, sans-serif';
+        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 42, 540);
       }
 
       // A4 Landscape 297mm = 2480px -> 1 cm = ~83.5 px.
       // Diameter lingkaran luar stempel sekitar 4 cm (~334 px), ruang TTD minimal 4 paragraf (~356 px dari roleY ke nameY).
-      // TTD rata tengah terhadap col.cx (jabatan, nama, NIP), sedangkan stempel berada di sebelah kiri TTD
-      // menumpuk 20% sisi kiri TTD dan tetap berjarak aman (~74 px) dari area TTD pejabat sebelah kiri.
+      // Tinggi TTD dibuat ~80% ukuran stempel (maks 495x267 setelah margin kosong dipangkas) rata tengah pada col.cx,
+      // sedangkan stempel digeser sedikit ke kanan (menumpuk ~43% sisi kanan stempel dengan sisi kiri TTD) tanpa menyentuh pejabat sebelahnya.
       var stampW = 334;
       var stampH = 334;
-      var ttdW = 334;
-      var ttdH = 266;
-      var overlapW = stampW * 0.20;
+      var ttdW = 495;
+      var ttdH = 267;
       var sigY = roleY + 24;
-      var ttdY = sigY + Math.round((stampH - ttdH) / 2);
-      var ttdX = col.cx - ttdW / 2;
 
       if (col.stamp && col.ttd) {
-        var stampX = ttdX - stampW + overlapW;
+        var stampFit = fitBoxDimensions(col.stamp.width, col.stamp.height, stampW, stampH);
+        var ttdFit = fitBoxDimensions(col.ttd.width, col.ttd.height, ttdW, ttdH);
+        var ttdX = col.cx - ttdFit.w / 2;
+        var ttdY = sigY + Math.round((stampH - ttdFit.h) / 2);
+        var overlapW = stampFit.w * 0.43;
+        var stampX = ttdX - stampFit.w + overlapW;
+        var stampY = sigY + Math.round((stampH - stampFit.h) / 2);
         // Layer bawah: Stempel (di kiri TTD, diameter ~4 cm)
-        drawImageFitInBox(ctx, col.stamp, stampX, sigY, stampW, stampH, 0.85);
-        // Layer atas: TTD (rata tengah dengan jabatan/nama/NIP, menumpuk 20% sisi kanan stempel)
-        drawImageFitInBox(ctx, col.ttd, ttdX, ttdY, ttdW, ttdH, 1.0);
+        drawImageFitInBox(ctx, col.stamp, stampX, stampY, stampFit.w, stampFit.h, 0.85);
+        // Layer atas: TTD (rata tengah dengan jabatan/nama/NIP)
+        drawImageFitInBox(ctx, col.ttd, ttdX, ttdY, ttdFit.w, ttdFit.h, 1.0);
       } else if (col.stamp) {
         drawImageFitInBox(ctx, col.stamp, col.cx - stampW / 2, sigY, stampW, stampH, 0.85);
       } else if (col.ttd) {
-        drawImageFitInBox(ctx, col.ttd, ttdX, ttdY, ttdW, ttdH, 1.0);
+        var soloTtdFit = fitBoxDimensions(col.ttd.width, col.ttd.height, ttdW, ttdH);
+        drawImageFitInBox(ctx, col.ttd, col.cx - soloTtdFit.w / 2, sigY + Math.round((stampH - soloTtdFit.h) / 2), soloTtdFit.w, soloTtdFit.h, 1.0);
       }
     });
 
