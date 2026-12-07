@@ -1127,7 +1127,7 @@
 
     var cols = [
       {
-        cx: 520,
+        cx: 565,
         role: ketuaCfg.roleLabel || 'Ketua Panitia KOMPAKBIMA',
         sub: '',
         name: ketuaCfg.name || 'Fatatik Nuriana',
@@ -1145,7 +1145,7 @@
         ttd: loadedAssets.kepalaTtd
       },
       {
-        cx: W - 520,
+        cx: W - 565,
         role: rekananCfg.roleLabel || 'Branch Manager Genza Education',
         sub: rekananCfg.subLabel || 'Cabang Kalangbret, Kabupaten Tulungagung',
         name: rekananCfg.name || 'Atik Agustina, M.Pd',
@@ -1155,26 +1155,26 @@
       }
     ];
 
-    var roleY = footerTopY + 84;
+    var roleY = footerTopY + 150;
     cols.forEach(function (col) {
       ctx.textAlign = 'center';
       ctx.fillStyle = isGolden ? '#1e1338' : '#334155';
       ctx.font = '700 41px Montserrat, Arial, sans-serif';
-      ctx.fillText(col.role, col.cx, roleY, 680);
+      ctx.fillText(col.role, col.cx, roleY, 640);
 
       if (col.sub) {
         ctx.fillStyle = '#64748b';
-        ctx.font = '600 28px "Open Sans", Arial, sans-serif';
-        ctx.fillText(col.sub, col.cx, roleY + 34, 660);
+        ctx.font = '600 27px "Open Sans", Arial, sans-serif';
+        ctx.fillText(col.sub, col.cx, roleY + 34, 620);
       }
 
-      var nameY = roleY + 372;
+      var nameY = roleY + 356;
       ctx.fillStyle = '#111827';
       ctx.font = '800 41px Montserrat, Arial, sans-serif';
-      ctx.fillText(col.name, col.cx, nameY, 620);
+      ctx.fillText(col.name, col.cx, nameY, 580);
 
       // Garis bawah nama
-      var nw = Math.min(620, Math.max(320, ctx.measureText(col.name).width + 36));
+      var nw = Math.min(580, Math.max(320, ctx.measureText(col.name).width + 36));
       ctx.strokeStyle = isGolden ? '#5b2c86' : '#94a3b8';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -1185,33 +1185,32 @@
       if (col.nip && String(col.nip).trim() !== '') {
         ctx.fillStyle = '#475569';
         ctx.font = '600 31px Montserrat, monospace, sans-serif';
-        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 48, 620);
+        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 48, 580);
       }
 
       // A4 Landscape 297mm = 2480px -> 1 cm = ~83.5 px.
-      // Diameter lingkaran luar stempel sekitar 4 cm (~334 px), ruang TTD minimal 4 paragraf (~372 px dari roleY ke nameY).
-      // Stempel & TTD digambar setelah teks agar boleh overlap sedikit dengan keterangan jabatan / nama di bawahnya secara natural.
-      // Layering: Stempel (kiri, bawah, 0.85) & TTD (kanan, atas, 1.0) dengan 20% tumpuk.
+      // Diameter lingkaran luar stempel sekitar 4 cm (~334 px), ruang TTD minimal 4 paragraf (~356 px dari roleY ke nameY).
+      // TTD rata tengah terhadap col.cx (jabatan, nama, NIP), sedangkan stempel berada di sebelah kiri TTD
+      // menumpuk 20% sisi kiri TTD dan tetap berjarak aman (~74 px) dari area TTD pejabat sebelah kiri.
       var stampW = 334;
       var stampH = 334;
       var ttdW = 334;
       var ttdH = 266;
       var overlapW = stampW * 0.20;
-      var groupTotalW = stampW + ttdW - overlapW;
-      var sigY = roleY + 26;
+      var sigY = roleY + 24;
       var ttdY = sigY + Math.round((stampH - ttdH) / 2);
+      var ttdX = col.cx - ttdW / 2;
 
       if (col.stamp && col.ttd) {
-        var stampX = col.cx - groupTotalW / 2;
-        var ttdX = stampX + stampW - overlapW;
-        // Layer bawah: Stempel (kiri, diameter ~4 cm)
+        var stampX = ttdX - stampW + overlapW;
+        // Layer bawah: Stempel (di kiri TTD, diameter ~4 cm)
         drawImageFitInBox(ctx, col.stamp, stampX, sigY, stampW, stampH, 0.85);
-        // Layer atas: TTD (kanan, menumpuk 20%)
+        // Layer atas: TTD (rata tengah dengan jabatan/nama/NIP, menumpuk 20% sisi kanan stempel)
         drawImageFitInBox(ctx, col.ttd, ttdX, ttdY, ttdW, ttdH, 1.0);
       } else if (col.stamp) {
         drawImageFitInBox(ctx, col.stamp, col.cx - stampW / 2, sigY, stampW, stampH, 0.85);
       } else if (col.ttd) {
-        drawImageFitInBox(ctx, col.ttd, col.cx - ttdW / 2, ttdY, ttdW, ttdH, 1.0);
+        drawImageFitInBox(ctx, col.ttd, ttdX, ttdY, ttdW, ttdH, 1.0);
       }
     });
 
