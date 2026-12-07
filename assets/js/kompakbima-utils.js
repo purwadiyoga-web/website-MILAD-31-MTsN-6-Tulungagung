@@ -1114,10 +1114,11 @@
     });
 
     // 6. Tanggal & 3 Penandatangan (Ketua Panitia, Kepala Madrasah, Branch Manager Genza)
-    var footerTopY = boxY + cardH + 42;
+    // Skala A4 Landscape 2480x1754 (~212 DPI): 14 pt = ~41 px
+    var footerTopY = boxY + cardH + 78;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#475569';
-    ctx.font = '600 25px "Open Sans", Arial, sans-serif';
+    ctx.font = '600 34px "Open Sans", Arial, sans-serif';
     ctx.fillText(String(cfg.cityDate || 'Tulungagung, 24 Januari 2027'), W / 2, footerTopY);
 
     var ketuaCfg = cfg.ketuaPanitia || {};
@@ -1126,7 +1127,7 @@
 
     var cols = [
       {
-        cx: 460,
+        cx: 520,
         role: ketuaCfg.roleLabel || 'Ketua Panitia KOMPAKBIMA',
         sub: '',
         name: ketuaCfg.name || 'Fatatik Nuriana',
@@ -1144,7 +1145,7 @@
         ttd: loadedAssets.kepalaTtd
       },
       {
-        cx: W - 460,
+        cx: W - 520,
         role: rekananCfg.roleLabel || 'Branch Manager Genza Education',
         sub: rekananCfg.subLabel || 'Cabang Kalangbret, Kabupaten Tulungagung',
         name: rekananCfg.name || 'Atik Agustina, M.Pd',
@@ -1154,47 +1155,47 @@
       }
     ];
 
-    var roleY = footerTopY + 46;
+    var roleY = footerTopY + 84;
     cols.forEach(function (col) {
       ctx.textAlign = 'center';
       ctx.fillStyle = isGolden ? '#1e1338' : '#334155';
-      ctx.font = '700 24px Montserrat, Arial, sans-serif';
-      ctx.fillText(col.role, col.cx, roleY);
+      ctx.font = '700 41px Montserrat, Arial, sans-serif';
+      ctx.fillText(col.role, col.cx, roleY, 680);
 
       if (col.sub) {
         ctx.fillStyle = '#64748b';
-        ctx.font = '600 20px "Open Sans", Arial, sans-serif';
-        ctx.fillText(col.sub, col.cx, roleY + 28);
+        ctx.font = '600 28px "Open Sans", Arial, sans-serif';
+        ctx.fillText(col.sub, col.cx, roleY + 34, 660);
       }
 
-      var nameY = roleY + 378;
+      var nameY = roleY + 372;
       ctx.fillStyle = '#111827';
-      ctx.font = '800 26px Montserrat, Arial, sans-serif';
-      ctx.fillText(col.name, col.cx, nameY);
+      ctx.font = '800 41px Montserrat, Arial, sans-serif';
+      ctx.fillText(col.name, col.cx, nameY, 620);
 
       // Garis bawah nama
-      var nw = Math.max(300, ctx.measureText(col.name).width + 36);
+      var nw = Math.min(620, Math.max(320, ctx.measureText(col.name).width + 36));
       ctx.strokeStyle = isGolden ? '#5b2c86' : '#94a3b8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(col.cx - nw / 2, nameY + 10);
-      ctx.lineTo(col.cx + nw / 2, nameY + 10);
+      ctx.moveTo(col.cx - nw / 2, nameY + 14);
+      ctx.lineTo(col.cx + nw / 2, nameY + 14);
       ctx.stroke();
 
       if (col.nip && String(col.nip).trim() !== '') {
         ctx.fillStyle = '#475569';
-        ctx.font = '600 21px Montserrat, monospace, sans-serif';
-        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 38);
+        ctx.font = '600 31px Montserrat, monospace, sans-serif';
+        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 48, 620);
       }
 
       // A4 Landscape 297mm = 2480px -> 1 cm = ~83.5 px.
-      // Diameter lingkaran luar stempel sekitar 4 cm (~334 px), ruang TTD minimal 4 paragraf (~378 px dari roleY ke nameY).
+      // Diameter lingkaran luar stempel sekitar 4 cm (~334 px), ruang TTD minimal 4 paragraf (~372 px dari roleY ke nameY).
       // Stempel & TTD digambar setelah teks agar boleh overlap sedikit dengan keterangan jabatan / nama di bawahnya secara natural.
       // Layering: Stempel (kiri, bawah, 0.85) & TTD (kanan, atas, 1.0) dengan 20% tumpuk.
       var stampW = 334;
       var stampH = 334;
-      var ttdW = 344;
-      var ttdH = 276;
+      var ttdW = 334;
+      var ttdH = 266;
       var overlapW = stampW * 0.20;
       var groupTotalW = stampW + ttdW - overlapW;
       var sigY = roleY + 26;
