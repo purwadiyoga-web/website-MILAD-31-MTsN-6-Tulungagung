@@ -91,7 +91,7 @@ $hideFooter = $hideFooter ?? false;
     </button>
 
     <!-- Popup Download Juknis Resmi (hanya terbuka saat tombol/menu diklik) -->
-    <div id="juknis-home-popup" class="hidden opacity-0 transition-opacity duration-200 fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="juknis-home-popup-title">
+    <div id="juknis-home-popup" class="hidden opacity-0 transition-opacity duration-200 fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="juknis-home-popup-title">
       <div id="juknis-home-popup-card" class="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-th-surface border border-th-border-strong shadow-2xl overflow-hidden opacity-0 scale-95 translate-y-2 transition-all duration-200 ease-out">
         <div class="flex items-start justify-between gap-4 px-6 py-5 border-b border-th-border bg-th-surface-alt/60">
           <div>

@@ -107,7 +107,7 @@ require __DIR__ . '/../layouts/top.php';
 </div>
 
 <!-- MODAL POPUP PREVIEW BUKTI PEMBAYARAN (EMBED + DOWNLOAD) -->
-<div id="modal-payment-proof" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
+<div id="modal-payment-proof" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
   <div class="w-full max-w-3xl rounded-2xl bg-th-surface border border-th-border-strong p-5 sm:p-6 max-h-[92vh] flex flex-col shadow-2xl">
     <div class="flex items-start justify-between gap-4 mb-4">
       <div>
@@ -132,7 +132,7 @@ require __DIR__ . '/../layouts/top.php';
 </div>
 
 <!-- MODAL EDIT DATA PESERTA OLEH ADMIN -->
-<div id="modal-admin-edit" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
+<div id="modal-admin-edit" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
   <div class="w-full max-w-2xl rounded-2xl bg-th-surface border border-th-border-strong p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
     <div class="flex items-center justify-between mb-4">
       <h3 class="font-heading font-extrabold text-lg text-th-ink">Ubah Data &amp; Verifikasi Peserta</h3>
@@ -200,7 +200,7 @@ require __DIR__ . '/../layouts/top.php';
 </div>
 
 <!-- MODAL CANVAS TANDA TANGAN LANGSUNG PANITIA -->
-<div id="adm-sig-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
+<div id="adm-sig-modal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
   <div class="w-full max-w-md rounded-2xl bg-th-surface border border-th-border-strong p-5 shadow-2xl space-y-4">
     <div class="flex items-center justify-between">
       <h3 class="font-heading font-extrabold text-base text-th-ink">Tanda Tangan Langsung</h3>
@@ -261,14 +261,86 @@ document.addEventListener('DOMContentLoaded', function () {
   function readImageAsDataUrl(file) {
     return new Promise(function (resolve, reject) {
       if (!file) return reject(new Error('Pilih file gambar terlebih dahulu.'));
-      if (file.type !== 'image/png' && file.type !== 'image/jpeg' && file.type !== 'image/webp') {
-        return reject(new Error('Format gambar harus PNG, JPG, atau WebP.'));
+      var nameLower = String(file.name || '').toLowerCase();
+      var typeLower = String(file.type || '').toLowerCase();
+      var isSvg = typeLower === 'image/svg+xml' || typeLower === 'image/svg' || nameLower.endsWith('.svg');
+      var isPng = typeLower === 'image/png' || typeLower === 'image/x-png' || nameLower.endsWith('.png');
+      var isJpg = typeLower === 'image/jpeg' || typeLower === 'image/jpg' || typeLower === 'image/pjpeg' || nameLower.endsWith('.jpg') || nameLower.endsWith('.jpeg');
+      var isWebp = typeLower === 'image/webp' || nameLower.endsWith('.webp');
+
+      if (!isSvg && !isPng && !isJpg && !isWebp) {
+        return reject(new Error('Format file harus PNG, JPG/JPEG, WebP, atau SVG.'));
       }
-      if (file.size > 1.5 * 1024 * 1024) {
-        return reject(new Error('Ukuran gambar sertifikat maksimal 1,5 MB.'));
+
+      if (isSvg) {
+        if (file.size > 1.5 * 1024 * 1024) {
+          return reject(new Error('Ukuran file SVG maksimal 1,5 MB.'));
+        }
+        var svgReader = new FileReader();
+        svgReader.onload = function () {
+          var svgText = String(svgReader.result || '').trim();
+          if (svgText.toLowerCase().indexOf('<svg') === -1) {
+            return reject(new Error('File SVG tidak valid.'));
+          }
+          try {
+            var bytes = new TextEncoder().encode(svgText);
+            var bin = '';
+            for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            resolve('data:image/svg+xml;base64,' + btoa(bin));
+          } catch (err) {
+            reject(new Error('Gagal memproses file SVG.'));
+          }
+        };
+        svgReader.onerror = function () { reject(new Error('Gagal membaca file SVG.')); };
+        svgReader.readAsText(file);
+        return;
       }
+
+      if (file.size > 8 * 1024 * 1024) {
+        return reject(new Error('Ukuran file gambar maksimal 8 MB.'));
+      }
+
       var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result); };
+      reader.onload = function () {
+        var rawUrl = String(reader.result || '');
+        // Jika browser tidak mengisi MIME atau memberi alias image/jpg, normalisasi prefix
+        if (rawUrl.indexOf('data:application/octet-stream;base64,') === 0 || rawUrl.indexOf('data:;base64,') === 0) {
+          var b64Part = rawUrl.split(',')[1] || '';
+          var fixedMime = isPng ? 'image/png' : (isWebp ? 'image/webp' : 'image/jpeg');
+          rawUrl = 'data:' + fixedMime + ';base64,' + b64Part;
+        } else if (rawUrl.indexOf('data:image/jpg;base64,') === 0) {
+          rawUrl = 'data:image/jpeg;base64,' + rawUrl.slice('data:image/jpg;base64,'.length);
+        }
+
+        // Jika sudah <= 1.2 MB, langsung kirim; jika lebih besar, perkecil proporsional lewat canvas
+        if (file.size <= 1.2 * 1024 * 1024 && rawUrl.length <= 1800000) {
+          return resolve(rawUrl);
+        }
+
+        var img = new Image();
+        img.onload = function () {
+          var maxSide = 1400;
+          var nw = img.naturalWidth || img.width || 800;
+          var nh = img.naturalHeight || img.height || 800;
+          var scale = Math.min(1, maxSide / Math.max(nw, nh));
+          var cw = Math.max(1, Math.round(nw * scale));
+          var ch = Math.max(1, Math.round(nh * scale));
+          var cv = document.createElement('canvas');
+          cv.width = cw;
+          cv.height = ch;
+          var cctx = cv.getContext('2d');
+          if (!cctx) return resolve(rawUrl);
+          cctx.clearRect(0, 0, cw, ch);
+          cctx.drawImage(img, 0, 0, cw, ch);
+          var outMime = (isPng || isWebp) ? 'image/png' : 'image/jpeg';
+          var outUrl = outMime === 'image/jpeg' ? cv.toDataURL('image/jpeg', 0.88) : cv.toDataURL('image/png');
+          resolve(outUrl);
+        };
+        img.onerror = function () {
+          reject(new Error('File gambar tidak dapat dibaca atau rusak.'));
+        };
+        img.src = rawUrl;
+      };
       reader.onerror = function () { reject(new Error('Gagal membaca file gambar.')); };
       reader.readAsDataURL(file);
     });
@@ -606,7 +678,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<img id="' + ls.id + '-prev" src="' + U.escapeHtml(prev) + '" alt="' + U.escapeHtml(ls.label) + '" class="' + (prev ? '' : 'hidden ') + 'h-8 w-8 object-contain rounded bg-white p-0.5 border border-th-border shrink-0" />' +
           '</div>' +
           '<input id="' + ls.id + '" type="text" value="' + U.escapeHtml(ls.val) + '" placeholder="assets/... atau URL" class="w-full rounded-lg bg-th-surface border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />' +
-          '<input type="file" accept="image/png,image/jpeg,image/webp" data-adm-upload-target="' + ls.id + '" data-adm-upload-slot="' + ls.slot + '" class="adm-cert-upload w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />' +
+          '<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" data-adm-upload-target="' + ls.id + '" data-adm-upload-slot="' + ls.slot + '" class="adm-cert-upload w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />' +
         '</div>';
       }).join('');
 
@@ -683,7 +755,7 @@ document.addEventListener('DOMContentLoaded', function () {
               '</div>' +
             '</div>' +
             '<input id="adc-' + k + '-ttd" type="text" value="' + U.escapeHtml(sg.ttd) + '" placeholder="Path aset / URL" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />' +
-            '<input type="file" accept="image/png,image/jpeg,image/webp" data-adm-upload-target="adc-' + k + '-ttd" data-adm-upload-prev="adm-prev-ttd-' + k + '" data-adm-upload-slot="ttd-' + k + '" class="adm-cert-upload w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />' +
+            '<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" data-adm-upload-target="adc-' + k + '-ttd" data-adm-upload-prev="adm-prev-ttd-' + k + '" data-adm-upload-slot="ttd-' + k + '" class="adm-cert-upload w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />' +
           '</div>' +
           '<div class="space-y-1.5 pt-1 border-t border-th-border/60">' +
             '<div class="flex items-center justify-between gap-2">' +
@@ -691,7 +763,7 @@ document.addEventListener('DOMContentLoaded', function () {
               '<button type="button" data-adm-clear-cert="stamp-' + k + '" class="px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-rose-200 text-[10px] font-bold">Hapus</button>' +
             '</div>' +
             '<input id="adc-' + k + '-stamp" type="text" value="' + U.escapeHtml(sg.stamp) + '" placeholder="Opsional — kosongkan jika tanpa stempel" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />' +
-            '<input type="file" accept="image/png,image/jpeg,image/webp" data-adm-upload-target="adc-' + k + '-stamp" data-adm-upload-prev="adm-prev-stamp-' + k + '" data-adm-upload-slot="stamp-' + k + '" class="adm-cert-upload w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-th-surface-alt file:text-th-ink file:font-bold" />' +
+            '<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" data-adm-upload-target="adc-' + k + '-stamp" data-adm-upload-prev="adm-prev-stamp-' + k + '" data-adm-upload-slot="stamp-' + k + '" class="adm-cert-upload w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-th-surface-alt file:text-th-ink file:font-bold" />' +
           '</div>' +
         '</div>';
       }).join('');
@@ -710,11 +782,18 @@ document.addEventListener('DOMContentLoaded', function () {
             '</div>' +
           '</div>' +
           '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">' +
-            '<div class="md:col-span-2 lg:col-span-4">' +
+            '<div class="md:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-4">' +
               '<label class="inline-flex items-center gap-2.5 text-xs font-heading font-bold text-th-ink cursor-pointer">' +
                 '<input id="adc-enabled" type="checkbox" ' + (cert.certificateEnabled !== false ? 'checked' : '') + ' class="w-4 h-4 accent-emerald-500" />' +
                 '<span>Aktifkan Unduh PDF &amp; Cetak Otomatis Sertifikat di Portal Peserta / Koordinator</span>' +
               '</label>' +
+              '<div class="flex items-center gap-2">' +
+                '<label for="adc-score-mode" class="text-xs font-heading font-bold text-th-ink-muted whitespace-nowrap">Tampilan Nilai Sertifikat:</label>' +
+                '<select id="adc-score-mode" class="rounded-xl bg-th-surface-alt border border-th-border-strong px-3 py-1.5 text-xs font-semibold text-th-ink">' +
+                  '<option value="detail"' + ((cert.scoreDisplayMode || 'detail') === 'detail' ? ' selected' : '') + '>Nilai Detail Mapel + Skor Akhir</option>' +
+                  '<option value="total"' + (cert.scoreDisplayMode === 'total' ? ' selected' : '') + '>Skor Total / Akhir Saja</option>' +
+                '</select>' +
+              '</div>' +
             '</div>' +
             '<div><label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Judul Golden Ticket</label><input id="adc-golden-title" type="text" required value="' + U.escapeHtml(cert.goldenTitle || 'Sertifikat Golden Ticket') + '" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" /></div>' +
             '<div><label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Judul Peserta Biasa</label><input id="adc-regular-title" type="text" required value="' + U.escapeHtml(cert.regularTitle || 'Sertifikat Peserta Kompak Bima') + '" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" /></div>' +
@@ -1086,6 +1165,7 @@ document.addEventListener('DOMContentLoaded', function () {
       function collectCertFormPayload() {
         return {
           certificateEnabled: document.getElementById('adc-enabled').checked,
+          scoreDisplayMode: document.getElementById('adc-score-mode').value,
           goldenTitle: document.getElementById('adc-golden-title').value.trim(),
           regularTitle: document.getElementById('adc-regular-title').value.trim(),
           numberTemplate: document.getElementById('adc-number-tpl').value.trim(),
@@ -1121,7 +1201,6 @@ document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('.adm-cert-upload').forEach(function (inp) {
         inp.addEventListener('change', async function (e) {
           var file = e.target.files && e.target.files[0];
-          e.target.value = '';
           if (!file) return;
           var targetId = inp.getAttribute('data-adm-upload-target');
           var prevId = inp.getAttribute('data-adm-upload-prev') || (targetId + '-prev');
@@ -1139,6 +1218,8 @@ document.addEventListener('DOMContentLoaded', function () {
             showAlert('Gambar sertifikat berhasil diunggah. Klik Simpan Pengaturan Sertifikat untuk menerapkan permanen.', false);
           } catch (err) {
             showAlert(err.message, true);
+          } finally {
+            e.target.value = '';
           }
         });
       });

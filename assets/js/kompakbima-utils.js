@@ -637,7 +637,9 @@
     if (!resolved) return Promise.resolve(null);
     return new Promise(function (resolve) {
       var img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (resolved.indexOf('data:') !== 0) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = function () {
         try {
           var natW = img.naturalWidth || img.width || 300;
@@ -773,12 +775,12 @@
       loadCertificateAsset(cfg.madrasahLogoUrl || 'assets/images/cert/logo-mtsn6.png', { maxDim: 420 }),
       loadCertificateAsset(cfg.miladLogoUrl || 'assets/images/favicon.png', { maxDim: 420, circular: true }),
       loadCertificateAsset(partnerSrc, { maxDim: 480 }),
-      loadCertificateAsset(ketua.stampUrl, { maxDim: 420, keyWhite: true }),
-      loadCertificateAsset(ketua.signatureUrl, { maxDim: 420, keyWhite: true }),
-      loadCertificateAsset(kepala.stampUrl, { maxDim: 420, keyWhite: true }),
-      loadCertificateAsset(kepala.signatureUrl, { maxDim: 420, keyWhite: true }),
-      loadCertificateAsset(rekanan.stampUrl, { maxDim: 420, keyWhite: true }),
-      loadCertificateAsset(rekanan.signatureUrl, { maxDim: 420, keyWhite: true })
+      loadCertificateAsset(ketua.stampUrl, { maxDim: 560, keyWhite: true }),
+      loadCertificateAsset(ketua.signatureUrl, { maxDim: 560, keyWhite: true }),
+      loadCertificateAsset(kepala.stampUrl, { maxDim: 560, keyWhite: true }),
+      loadCertificateAsset(kepala.signatureUrl, { maxDim: 560, keyWhite: true }),
+      loadCertificateAsset(rekanan.stampUrl, { maxDim: 560, keyWhite: true }),
+      loadCertificateAsset(rekanan.signatureUrl, { maxDim: 560, keyWhite: true })
     ]);
 
     return {
@@ -919,7 +921,7 @@
     var logoGap = 46;
     var totalLogoRowW = logoCount * logoBoxW + (logoCount - 1) * logoGap;
     var logoStartX = (W - totalLogoRowW) / 2;
-    var logoY = 122;
+    var logoY = 114;
 
     logoSlots.forEach(function (asset, idx) {
       var lx = logoStartX + idx * (logoBoxW + logoGap);
@@ -943,7 +945,7 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = isGolden ? '#0c8554' : '#64748b';
     ctx.font = '800 26px Montserrat, Arial, sans-serif';
-    ctx.fillText('MILAD KE-31 MTsN 6 TULUNGAGUNG · KOMPAKBIMA 2027', W / 2, 294);
+    ctx.fillText('MILAD KE-31 MTsN 6 TULUNGAGUNG · KOMPAKBIMA 2027', W / 2, 280);
 
     var mainTitle = isGolden
       ? String(cfg.goldenTitle || 'Sertifikat Golden Ticket')
@@ -959,45 +961,45 @@
     } else {
       ctx.fillStyle = '#334155';
     }
-    ctx.fillText(mainTitle.toUpperCase(), W / 2, 376);
+    ctx.fillText(mainTitle.toUpperCase(), W / 2, 358);
 
     // Decorative Divider under Title
     ctx.strokeStyle = isGolden ? '#f59e0b' : '#cbd5e1';
     ctx.lineWidth = isGolden ? 4 : 2;
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 340, 398);
-    ctx.lineTo(W / 2 + 340, 398);
+    ctx.moveTo(W / 2 - 340, 380);
+    ctx.lineTo(W / 2 + 340, 380);
     ctx.stroke();
 
     var certNumber = resolveCertificateNumber(participant, cfg, pageIdx);
     ctx.fillStyle = isGolden ? '#4c1d95' : '#475569';
     ctx.font = '700 28px Montserrat, monospace, sans-serif';
-    ctx.fillText('Nomor: ' + certNumber, W / 2, 444);
+    ctx.fillText('Nomor: ' + certNumber, W / 2, 424);
 
     // 4. Nama & Identitas Peserta
     ctx.fillStyle = '#475569';
     ctx.font = '600 27px "Open Sans", Arial, sans-serif';
-    ctx.fillText('Diberikan dengan hormat kepada:', W / 2, 510);
+    ctx.fillText('Diberikan dengan hormat kepada:', W / 2, 486);
 
     var pName = String((participant && participant.nama) || 'Nama Peserta').toUpperCase();
     ctx.fillStyle = isGolden ? '#1e1338' : '#1e293b';
     var nameFontSize = pName.length > 30 ? 54 : 66;
     ctx.font = '900 ' + nameFontSize + 'px Montserrat, Georgia, serif';
-    ctx.fillText(pName, W / 2, 588);
+    ctx.fillText(pName, W / 2, 560);
 
     // Subtle underline under participant name
     ctx.strokeStyle = isGolden ? '#28d08a' : '#cbd5e1';
     ctx.lineWidth = isGolden ? 4 : 2;
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 480, 610);
-    ctx.lineTo(W / 2 + 480, 610);
+    ctx.moveTo(W / 2 - 480, 582);
+    ctx.lineTo(W / 2 + 480, 582);
     ctx.stroke();
 
     var pSchool = (participant && participant.asalSekolah) || '-';
     var pRegNo = (participant && (participant.nomorTes || participant.registrationCode)) || '-';
     ctx.fillStyle = isGolden ? '#3b2566' : '#475569';
     ctx.font = '700 28px "Open Sans", Arial, sans-serif';
-    ctx.fillText(pSchool + '   ·   No. Peserta: ' + pRegNo, W / 2, 656);
+    ctx.fillText(pSchool + '   ·   No. Peserta: ' + pRegNo, W / 2, 626);
 
     // Keterangan Capaian / Golden Ticket
     ctx.fillStyle = isGolden ? '#1f2937' : '#475569';
@@ -1006,55 +1008,81 @@
     var descText = isGolden
       ? ('Sebagai PERAIH GOLDEN TICKET (Peringkat ' + rankTxt + ') pada Tryout KOMPAK BIMA Tahun 2027 dan dinyatakan LOLOS SELEKSI UJIAN TULIS pada Seleksi Penerimaan Murid Baru (SPMB) MTsN 6 Tulungagung.')
       : ('Telah berpartisipasi aktif sebagai Peserta Tryout KOMPAK BIMA Tahun 2027 (Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama) yang diselenggarakan oleh MTsN 6 Tulungagung bersama Genza Education cabang Kalangbret.');
-    var afterDescY = wrapCanvasText(ctx, descText, W / 2, 712, 1840, 38);
+    var afterDescY = wrapCanvasText(ctx, descText, W / 2, 680, 1840, 36);
 
     if (isGolden) {
       ctx.fillStyle = '#fef3c7';
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 3;
-      drawRoundedBox(ctx, W / 2 - 390, afterDescY + 4, 780, 48, 12);
+      drawRoundedBox(ctx, W / 2 - 390, afterDescY + 4, 780, 46, 12);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#92400e';
       ctx.font = '800 24px Montserrat, Arial, sans-serif';
-      ctx.fillText('★  GOLDEN TICKET · LOLOS SELEKSI UJIAN TULIS SPMB  ★', W / 2, afterDescY + 36);
-      afterDescY += 66;
+      ctx.fillText('★  GOLDEN TICKET · LOLOS SELEKSI UJIAN TULIS SPMB  ★', W / 2, afterDescY + 35);
+      afterDescY += 62;
     } else {
-      afterDescY += 16;
+      afterDescY += 14;
     }
 
-    // 5. Tabel / Kotak Nilai Detail Peserta
-    var defaultMapels = ['Bahasa Indonesia', 'IPA', 'Matematika', 'Pendidikan Agama'];
-    var rawDetails = (participant && Array.isArray(participant.nilaiDetail) && participant.nilaiDetail.length > 0)
-      ? participant.nilaiDetail
-      : defaultMapels.map(function (m) { return { mapel: m, nilai: '-' }; });
+    // 5. Kotak Nilai Peserta (Mode Detail Mapel + Skor Akhir ATAU Total/Skor Akhir Saja sesuai pengaturan panitia)
+    var scoreMode = String(cfg.scoreDisplayMode || 'detail').toLowerCase();
+    var cards;
+    var boxAreaW;
+    var boxGap;
+    if (scoreMode === 'total') {
+      cards = [
+        {
+          label: 'Skor Akhir',
+          val: (participant && participant.skorAkhir != null) ? String(participant.skorAkhir) : '-',
+          highlight: true
+        },
+        {
+          label: 'Peringkat',
+          val: (participant && participant.peringkat) ? ('#' + participant.peringkat) : '-',
+          highlight: true
+        },
+        {
+          label: 'Kategori',
+          val: isGolden ? 'GOLDEN TICKET' : 'PESERTA',
+          highlight: false
+        }
+      ];
+      boxAreaW = 1220;
+      boxGap = 28;
+    } else {
+      var defaultMapels = ['Bahasa Indonesia', 'IPA', 'Matematika', 'Pendidikan Agama'];
+      var rawDetails = (participant && Array.isArray(participant.nilaiDetail) && participant.nilaiDetail.length > 0)
+        ? participant.nilaiDetail
+        : defaultMapels.map(function (m) { return { mapel: m, nilai: '-' }; });
 
-    var cards = rawDetails.map(function (d) {
-      return { label: d.mapel, val: (d.nilai !== null && d.nilai !== undefined && d.nilai !== '') ? String(d.nilai) : '-' };
-    });
-    cards.push({
-      label: 'Skor Akhir',
-      val: (participant && participant.skorAkhir != null) ? String(participant.skorAkhir) : '-',
-      highlight: true
-    });
-    cards.push({
-      label: 'Peringkat',
-      val: (participant && participant.peringkat) ? ('#' + participant.peringkat) : '-',
-      highlight: true
-    });
+      cards = rawDetails.map(function (d) {
+        return { label: d.mapel, val: (d.nilai !== null && d.nilai !== undefined && d.nilai !== '') ? String(d.nilai) : '-' };
+      });
+      cards.push({
+        label: 'Skor Akhir',
+        val: (participant && participant.skorAkhir != null) ? String(participant.skorAkhir) : '-',
+        highlight: true
+      });
+      cards.push({
+        label: 'Peringkat',
+        val: (participant && participant.peringkat) ? ('#' + participant.peringkat) : '-',
+        highlight: true
+      });
+      boxAreaW = Math.min(2040, cards.length * 285);
+      boxGap = 20;
+    }
 
     var cardCount = cards.length;
-    var boxAreaW = Math.min(2040, cardCount * 285);
-    var boxGap = 20;
     var cardW = (boxAreaW - (cardCount - 1) * boxGap) / cardCount;
-    var cardH = 122;
+    var cardH = 118;
     var boxStartX = (W - boxAreaW) / 2;
-    var boxY = Math.max(afterDescY + 8, 845);
+    var boxY = Math.max(afterDescY + 8, 815);
 
     ctx.fillStyle = isGolden ? 'rgba(30, 19, 56, 0.04)' : 'rgba(248, 250, 252, 0.9)';
     ctx.strokeStyle = isGolden ? 'rgba(91, 44, 134, 0.25)' : '#cbd5e1';
     ctx.lineWidth = 2.5;
-    drawRoundedBox(ctx, boxStartX - 24, boxY - 18, boxAreaW + 48, cardH + 36, 18);
+    drawRoundedBox(ctx, boxStartX - 24, boxY - 16, boxAreaW + 48, cardH + 32, 18);
     ctx.fill();
     ctx.stroke();
 
@@ -1076,15 +1104,17 @@
       ctx.fillStyle = (isGolden && item.highlight) ? '#a7f3d0' : '#64748b';
       ctx.font = '700 20px Montserrat, Arial, sans-serif';
       var lbl = item.label.length > 18 ? (item.label.slice(0, 17) + '…') : item.label;
-      ctx.fillText(lbl, cx + cardW / 2, boxY + 42);
+      ctx.fillText(lbl, cx + cardW / 2, boxY + 40);
 
       ctx.fillStyle = (isGolden && item.highlight) ? '#fbbf24' : (isGolden ? '#1e1338' : '#334155');
-      ctx.font = '900 40px Montserrat, Arial, sans-serif';
-      ctx.fillText(item.val, cx + cardW / 2, boxY + 95);
+      var valStr = String(item.val);
+      var valFontSize = valStr.length > 8 ? 30 : 40;
+      ctx.font = '900 ' + valFontSize + 'px Montserrat, Arial, sans-serif';
+      ctx.fillText(valStr, cx + cardW / 2, boxY + 92);
     });
 
     // 6. Tanggal & 3 Penandatangan (Ketua Panitia, Kepala Madrasah, Branch Manager Genza)
-    var footerTopY = boxY + cardH + 54;
+    var footerTopY = boxY + cardH + 42;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#475569';
     ctx.font = '600 25px "Open Sans", Arial, sans-serif';
@@ -1096,7 +1126,7 @@
 
     var cols = [
       {
-        cx: 480,
+        cx: 460,
         role: ketuaCfg.roleLabel || 'Ketua Panitia KOMPAKBIMA',
         sub: '',
         name: ketuaCfg.name || 'Fatatik Nuriana',
@@ -1114,7 +1144,7 @@
         ttd: loadedAssets.kepalaTtd
       },
       {
-        cx: W - 480,
+        cx: W - 460,
         role: rekananCfg.roleLabel || 'Branch Manager Genza Education',
         sub: rekananCfg.subLabel || 'Cabang Kalangbret, Kabupaten Tulungagung',
         name: rekananCfg.name || 'Atik Agustina, M.Pd',
@@ -1124,7 +1154,7 @@
       }
     ];
 
-    var roleY = footerTopY + 52;
+    var roleY = footerTopY + 46;
     cols.forEach(function (col) {
       ctx.textAlign = 'center';
       ctx.fillStyle = isGolden ? '#1e1338' : '#334155';
@@ -1134,37 +1164,16 @@
       if (col.sub) {
         ctx.fillStyle = '#64748b';
         ctx.font = '600 20px "Open Sans", Arial, sans-serif';
-        ctx.fillText(col.sub, col.cx, roleY + 30);
+        ctx.fillText(col.sub, col.cx, roleY + 28);
       }
 
-      // Layering Stempel (kiri, bawah) & TTD (kanan, atas) dengan 20% tumpuk:
-      // 20% kanan stempel menumpuk 20% kiri TTD.
-      var boxW = 200;
-      var boxH = 178;
-      var overlapW = boxW * 0.20;
-      var groupTotalW = boxW * 2 - overlapW;
-      var sigY = roleY + 42;
-
-      if (col.stamp && col.ttd) {
-        var stampX = col.cx - groupTotalW / 2;
-        var ttdX = stampX + boxW - overlapW;
-        // Layer bawah: Stempel (kiri)
-        drawImageFitInBox(ctx, col.stamp, stampX, sigY, boxW, boxH, 0.88);
-        // Layer atas: TTD (kanan, menumpuk 20%)
-        drawImageFitInBox(ctx, col.ttd, ttdX, sigY, boxW, boxH, 1.0);
-      } else if (col.stamp) {
-        drawImageFitInBox(ctx, col.stamp, col.cx - boxW / 2, sigY, boxW, boxH, 0.88);
-      } else if (col.ttd) {
-        drawImageFitInBox(ctx, col.ttd, col.cx - boxW / 2, sigY, boxW, boxH, 1.0);
-      }
-
-      var nameY = roleY + 258;
+      var nameY = roleY + 378;
       ctx.fillStyle = '#111827';
       ctx.font = '800 26px Montserrat, Arial, sans-serif';
       ctx.fillText(col.name, col.cx, nameY);
 
       // Garis bawah nama
-      var nw = Math.max(290, ctx.measureText(col.name).width + 36);
+      var nw = Math.max(300, ctx.measureText(col.name).width + 36);
       ctx.strokeStyle = isGolden ? '#5b2c86' : '#94a3b8';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1176,6 +1185,32 @@
         ctx.fillStyle = '#475569';
         ctx.font = '600 21px Montserrat, monospace, sans-serif';
         ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 38);
+      }
+
+      // A4 Landscape 297mm = 2480px -> 1 cm = ~83.5 px.
+      // Diameter lingkaran luar stempel sekitar 4 cm (~334 px), ruang TTD minimal 4 paragraf (~378 px dari roleY ke nameY).
+      // Stempel & TTD digambar setelah teks agar boleh overlap sedikit dengan keterangan jabatan / nama di bawahnya secara natural.
+      // Layering: Stempel (kiri, bawah, 0.85) & TTD (kanan, atas, 1.0) dengan 20% tumpuk.
+      var stampW = 334;
+      var stampH = 334;
+      var ttdW = 344;
+      var ttdH = 276;
+      var overlapW = stampW * 0.20;
+      var groupTotalW = stampW + ttdW - overlapW;
+      var sigY = roleY + 26;
+      var ttdY = sigY + Math.round((stampH - ttdH) / 2);
+
+      if (col.stamp && col.ttd) {
+        var stampX = col.cx - groupTotalW / 2;
+        var ttdX = stampX + stampW - overlapW;
+        // Layer bawah: Stempel (kiri, diameter ~4 cm)
+        drawImageFitInBox(ctx, col.stamp, stampX, sigY, stampW, stampH, 0.85);
+        // Layer atas: TTD (kanan, menumpuk 20%)
+        drawImageFitInBox(ctx, col.ttd, ttdX, ttdY, ttdW, ttdH, 1.0);
+      } else if (col.stamp) {
+        drawImageFitInBox(ctx, col.stamp, col.cx - stampW / 2, sigY, stampW, stampH, 0.85);
+      } else if (col.ttd) {
+        drawImageFitInBox(ctx, col.ttd, col.cx - ttdW / 2, ttdY, ttdW, ttdH, 1.0);
       }
     });
 

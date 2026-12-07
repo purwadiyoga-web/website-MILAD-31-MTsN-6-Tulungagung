@@ -67,6 +67,7 @@ class KompakbimaModel
     {
         return [
             'certificateEnabled' => true,
+            'scoreDisplayMode' => 'detail',
             'goldenTitle' => 'Sertifikat Golden Ticket',
             'regularTitle' => 'Sertifikat Peserta Kompak Bima',
             'cityDate' => 'Tulungagung, 24 Januari 2027',
@@ -124,6 +125,10 @@ class KompakbimaModel
         $out = $base;
         if (array_key_exists('certificateEnabled', $raw)) {
             $out['certificateEnabled'] = (bool)$raw['certificateEnabled'];
+        }
+        if (array_key_exists('scoreDisplayMode', $raw) && is_string($raw['scoreDisplayMode'])) {
+            $mode = strtolower(trim($raw['scoreDisplayMode']));
+            $out['scoreDisplayMode'] = in_array($mode, ['detail', 'total'], true) ? $mode : 'detail';
         }
         foreach (['goldenTitle', 'regularTitle', 'cityDate', 'numberTemplate'] as $txtKey) {
             if (array_key_exists($txtKey, $raw) && is_string($raw[$txtKey])) {

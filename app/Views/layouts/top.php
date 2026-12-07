@@ -261,4 +261,4 @@ $faviconUrl = resolve_media_url($faviconRaw);
       <?php require __DIR__ . '/navbar.php'; ?>
     <?php endif; ?>
 
-    <main class="relative z-10 flex-1">
+    <main class="relative flex-1">

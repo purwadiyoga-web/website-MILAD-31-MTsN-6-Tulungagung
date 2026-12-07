@@ -406,7 +406,7 @@ require __DIR__ . '/../layouts/top.php';
 </div>
 
 <!-- Lightbox Modal -->
-<div id="brochure-lightbox" class="no-print hidden opacity-0 transition-opacity duration-200 fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+<div id="brochure-lightbox" class="no-print hidden opacity-0 transition-opacity duration-200 fixed inset-0 z-[70] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
   <div id="brochure-lightbox-card" class="relative w-full <?= $hasImageFile ? 'max-w-lg max-h-[90vh]' : 'max-w-md aspect-[3/4]' ?> rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-brand-darker opacity-0 scale-95 translate-y-2 transition-all duration-200 ease-out" onclick="event.stopPropagation()">
     <button type="button" id="close-brochure-lightbox" class="absolute top-3 right-3 z-20 inline-flex items-center justify-center w-10 h-10 rounded-full bg-brand-darker/85 text-white hover:text-brand-mint" aria-label="Tutup pratinjau">✕</button>
     <?php if ($hasImageFile): ?>

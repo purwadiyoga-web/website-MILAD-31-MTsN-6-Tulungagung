@@ -255,11 +255,18 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
         <input type="hidden" name="action" value="update_kompakbima_certificate" />
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="md:col-span-2 lg:col-span-4">
+          <div class="md:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-4">
             <label class="inline-flex items-center gap-2.5 text-xs font-heading font-bold text-th-ink cursor-pointer">
               <input type="checkbox" name="certificateEnabled" value="1" <?= !empty($certCfg['certificateEnabled']) ? 'checked' : '' ?> class="w-4 h-4 accent-emerald-500" />
               <span>Aktifkan Unduh PDF &amp; Cetak Sertifikat di Portal Peserta / Koordinator (saat hasil sudah diunggah)</span>
             </label>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-heading font-bold text-th-ink-muted whitespace-nowrap">Tampilan Nilai Sertifikat:</label>
+              <select name="scoreDisplayMode" class="rounded-xl bg-th-surface border border-th-border-strong px-3 py-1.5 text-xs font-semibold text-th-ink">
+                <option value="detail" <?= (($certCfg['scoreDisplayMode'] ?? 'detail') === 'detail') ? 'selected' : '' ?>>Nilai Detail Mapel + Skor Akhir</option>
+                <option value="total" <?= (($certCfg['scoreDisplayMode'] ?? 'detail') === 'total') ? 'selected' : '' ?>>Skor Total / Akhir Saja</option>
+              </select>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Judul Sertifikat Golden Ticket</label>
@@ -307,7 +314,7 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
                   <?php endif; ?>
                 </div>
                 <input name="<?= e($ls['field']) ?>" type="text" value="<?= e($ls['val']) ?>" placeholder="assets/... atau URL" class="w-full rounded-lg bg-th-surface border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />
-                <input name="<?= e($ls['file']) ?>" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
+                <input name="<?= e($ls['file']) ?>" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" class="wm-cert-file-input w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
               </div>
             <?php endforeach; ?>
           </div>
@@ -407,7 +414,7 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
                   </div>
                 </div>
                 <input id="wm-inp-ttd-<?= e($k) ?>" name="<?= e($k) ?>_signatureUrl" type="text" value="<?= e($sg['ttd']) ?>" placeholder="Path aset / gambar langsung / URL" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />
-                <input name="cert_<?= e($k) ?>_ttd_file" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
+                <input name="cert_<?= e($k) ?>_ttd_file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" data-wm-preview="wm-prev-ttd-<?= e($k) ?>" class="wm-cert-file-input w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
               </div>
 
               <!-- Stempel Input (Opsional) -->
@@ -417,7 +424,7 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
                   <button type="button" data-wm-clear-field="stamp-<?= e($k) ?>" class="px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-rose-200 text-[10px] font-bold">Hapus</button>
                 </div>
                 <input id="wm-inp-stamp-<?= e($k) ?>" name="<?= e($k) ?>_stampUrl" type="text" value="<?= e($sg['stamp']) ?>" placeholder="Opsional — kosongkan jika tanpa stempel" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />
-                <input name="cert_<?= e($k) ?>_stamp_file" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-th-surface-alt file:text-th-ink file:font-bold" />
+                <input name="cert_<?= e($k) ?>_stamp_file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" data-wm-preview="wm-prev-stamp-<?= e($k) ?>" class="wm-cert-file-input w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-th-surface-alt file:text-th-ink file:font-bold" />
               </div>
             </div>
           <?php endforeach; ?>
@@ -432,7 +439,7 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
 </div>
 
 <!-- Modal Canvas Tanda Tangan Langsung (Ultraman) -->
-<div id="wm-sig-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
+<div id="wm-sig-modal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
   <div class="w-full max-w-md rounded-2xl bg-th-surface border border-th-border-strong p-5 shadow-2xl space-y-4">
     <div class="flex items-center justify-between">
       <h3 class="font-heading font-extrabold text-base text-th-ink">Tanda Tangan Langsung</h3>
@@ -522,6 +529,37 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
       var prev = document.getElementById('wm-prev-' + target);
       if (inp) inp.value = '';
       if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+    });
+  });
+
+  document.querySelectorAll('.wm-cert-file-input').forEach(function (fileInp) {
+    fileInp.addEventListener('change', function () {
+      var file = fileInp.files && fileInp.files[0];
+      if (!file) return;
+      var n = String(file.name || '').toLowerCase();
+      var t = String(file.type || '').toLowerCase();
+      var ok = t === 'image/png' || t === 'image/x-png' || t === 'image/jpeg' || t === 'image/jpg' || t === 'image/pjpeg'
+        || t === 'image/webp' || t === 'image/svg+xml' || t === 'image/svg'
+        || /\.(png|jpe?g|webp|svg)$/.test(n);
+      if (!ok) {
+        fileInp.value = '';
+        fileInp.setCustomValidity('Format file harus PNG, JPG, WebP, atau SVG.');
+        fileInp.reportValidity();
+        return;
+      }
+      fileInp.setCustomValidity('');
+      var prevId = fileInp.getAttribute('data-wm-preview');
+      if (!prevId) return;
+      var prevImg = document.getElementById(prevId);
+      if (!prevImg) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (reader.result) {
+          prevImg.src = String(reader.result);
+          prevImg.classList.remove('hidden');
+        }
+      };
+      reader.readAsDataURL(file);
     });
   });
 })();

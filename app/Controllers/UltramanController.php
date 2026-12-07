@@ -346,17 +346,23 @@ class UltramanController extends Controller
                 $this->redirectToTab('system');
 
             case 'update_kompakbima_certificate':
-                $imgMimes = ['image/png', 'image/jpeg', 'image/webp'];
-                $resolveUploadedOrField = function (string $fileField, string $textField, string $prefix) use ($imgMimes): string {
+                $imgMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+                $uploadErrors = [];
+                $resolveUploadedOrField = function (string $fileField, string $textField, string $prefix) use ($imgMimes, &$uploadErrors): string {
                     $up = $this->handleFileUpload($fileField, $imgMimes, 'assets/images/cert', $prefix, 2500000);
                     if ($up !== null) {
                         return $up['relativePath'];
+                    }
+                    if (!empty($this->lastUploadError)) {
+                        $uploadErrors[] = $this->lastUploadError;
+                        $this->lastUploadError = null;
                     }
                     return trim((string)($_POST[$textField] ?? ''));
                 };
 
                 $certPayload = [
                     'certificateEnabled' => !empty($_POST['certificateEnabled']),
+                    'scoreDisplayMode' => (string)($_POST['scoreDisplayMode'] ?? 'detail'),
                     'goldenTitle' => (string)($_POST['goldenTitle'] ?? ''),
                     'regularTitle' => (string)($_POST['regularTitle'] ?? ''),
                     'cityDate' => (string)($_POST['cityDate'] ?? ''),
@@ -388,7 +394,11 @@ class UltramanController extends Controller
                     ],
                 ];
                 $this->kompakbima->adminUpdateSettings(['certificate' => $certPayload]);
-                $this->setFlash('success', 'Pengaturan sertifikat KOMPAKBIMA (penandatangan, TTD, stempel & logo) berhasil disimpan.');
+                if (count($uploadErrors) > 0) {
+                    $this->setFlash('error', implode(' ', $uploadErrors));
+                } else {
+                    $this->setFlash('success', 'Pengaturan sertifikat KOMPAKBIMA (penandatangan, TTD, stempel & logo) berhasil disimpan.');
+                }
                 $this->redirectToTab('system');
 
             case 'update_kompakbima_admin_auth':
@@ -470,11 +480,14 @@ class UltramanController extends Controller
         }
     }
 
+    private ?string $lastUploadError = null;
+
     /**
      * Unggah file PDF / Gambar secara aman ke folder assets yang diizinkan.
      */
     private function handleFileUpload(string $fieldName, array $allowedMimes, string $relativeTargetDir, string $filePrefix, int $maxBytes): ?array
     {
+        $this->lastUploadError = null;
         if (empty($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
             return null;
         }
@@ -483,23 +496,70 @@ class UltramanController extends Controller
             return null;
         }
         if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
-            $this->setFlash('error', 'Gagal mengunggah file (' . $fieldName . '). Pastikan ukuran file tidak melebihi batas server.');
+            $msg = 'Gagal mengunggah file (' . $fieldName . '). Pastikan ukuran file tidak melebihi batas server.';
+            $this->lastUploadError = $msg;
+            $this->setFlash('error', $msg);
             return null;
         }
         if ((int)($file['size'] ?? 0) > $maxBytes || (int)($file['size'] ?? 0) <= 0) {
-            $this->setFlash('error', 'Ukuran file melebihi batas maksimal yang diizinkan.');
+            $msg = 'Ukuran file (' . $fieldName . ') melebihi batas maksimal yang diizinkan.';
+            $this->lastUploadError = $msg;
+            $this->setFlash('error', $msg);
             return null;
         }
 
         $detectedMime = '';
         if (class_exists('finfo')) {
             $finfo = new finfo(FILEINFO_MIME_TYPE);
-            $detectedMime = (string)$finfo->file($file['tmp_name']);
+            $detectedMime = strtolower(trim((string)$finfo->file($file['tmp_name'])));
         } else {
-            $detectedMime = (string)($file['type'] ?? '');
+            $detectedMime = strtolower(trim((string)($file['type'] ?? '')));
         }
+        // Normalisasi alias MIME gambar umum
+        $mimeAlias = [
+            'image/jpg' => 'image/jpeg',
+            'image/pjpeg' => 'image/jpeg',
+            'image/x-png' => 'image/png',
+            'image/svg' => 'image/svg+xml',
+        ];
+        $detectedMime = $mimeAlias[$detectedMime] ?? $detectedMime;
+
+        $origName = (string)($file['name'] ?? '');
+        $extLower = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        $sanitizedSvg = null;
+
+        if (
+            in_array('image/svg+xml', $allowedMimes, true) &&
+            (
+                $detectedMime === 'image/svg+xml' ||
+                ($extLower === 'svg' && in_array($detectedMime, ['text/plain', 'text/xml', 'application/xml', 'text/html', 'application/octet-stream', ''], true))
+            )
+        ) {
+            $rawSvg = (string)file_get_contents($file['tmp_name']);
+            $sanitizedSvg = sanitize_svg_content($rawSvg);
+            if ($sanitizedSvg === null) {
+                $msg = 'File SVG tidak valid atau gagal diproses.';
+                $this->lastUploadError = $msg;
+                $this->setFlash('error', $msg);
+                return null;
+            }
+            $detectedMime = 'image/svg+xml';
+        } elseif (in_array($detectedMime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            $rawBytes = (string)file_get_contents($file['tmp_name']);
+            $imgInfo = @getimagesizefromstring($rawBytes);
+            if (!is_array($imgInfo) || empty($imgInfo['mime'])) {
+                $msg = 'File gambar rusak atau format tidak dikenali.';
+                $this->lastUploadError = $msg;
+                $this->setFlash('error', $msg);
+                return null;
+            }
+            $detectedMime = strtolower((string)$imgInfo['mime']);
+        }
+
         if (!in_array($detectedMime, $allowedMimes, true)) {
-            $this->setFlash('error', 'Tipe file tidak diizinkan (' . $detectedMime . ').');
+            $msg = 'Tipe file tidak diizinkan (' . $detectedMime . '). Gunakan PNG, JPG, WebP, atau SVG.';
+            $this->lastUploadError = $msg;
+            $this->setFlash('error', $msg);
             return null;
         }
 
@@ -507,7 +567,9 @@ class UltramanController extends Controller
         if ($detectedMime === 'application/pdf') {
             $head = (string)file_get_contents($file['tmp_name'], false, null, 0, 5);
             if ($head !== '%PDF-') {
-                $this->setFlash('error', 'File PDF tidak valid.');
+                $msg = 'File PDF tidak valid.';
+                $this->lastUploadError = $msg;
+                $this->setFlash('error', $msg);
                 return null;
             }
         }
@@ -517,10 +579,11 @@ class UltramanController extends Controller
             'image/png' => 'png',
             'image/jpeg' => 'jpg',
             'image/webp' => 'webp',
+            'image/svg+xml' => 'svg',
         ];
         $ext = $extMap[$detectedMime] ?? 'bin';
         $safePrefix = sanitize_slug($filePrefix) ?: 'file';
-        $destFileName = $safePrefix . '-' . date('YmdHis') . '.' . $ext;
+        $destFileName = $safePrefix . '-' . date('YmdHis') . '-' . bin2hex(random_bytes(2)) . '.' . $ext;
         $cleanRelDir = trim($relativeTargetDir, '/');
         $targetDirAbs = BASE_DIR . '/' . $cleanRelDir;
 
@@ -535,12 +598,21 @@ class UltramanController extends Controller
             return null;
         }
 
-        if (!move_uploaded_file($file['tmp_name'], $targetAbs)) {
-            $this->setFlash('error', 'Gagal menyimpan file ke direktori aset.');
+        if ($sanitizedSvg !== null) {
+            if (@file_put_contents($targetAbs, $sanitizedSvg, LOCK_EX) === false) {
+                $msg = 'Gagal menyimpan file SVG ke direktori aset.';
+                $this->lastUploadError = $msg;
+                $this->setFlash('error', $msg);
+                return null;
+            }
+        } elseif (!move_uploaded_file($file['tmp_name'], $targetAbs)) {
+            $msg = 'Gagal menyimpan file ke direktori aset.';
+            $this->lastUploadError = $msg;
+            $this->setFlash('error', $msg);
             return null;
         }
 
-        $origBase = preg_replace('/[^a-zA-Z0-9_.-]/', '-', basename((string)($file['name'] ?? $destFileName))) ?: $destFileName;
+        $origBase = preg_replace('/[^a-zA-Z0-9_.-]/', '-', basename($origName !== '' ? $origName : $destFileName)) ?: $destFileName;
         return [
             'relativePath' => $cleanRelDir . '/' . $destFileName,
             'downloadName' => $origBase,

@@ -26,7 +26,7 @@ require __DIR__ . '/../layouts/top.php';
 </div>
 
 <!-- Modal Edit Biodata Siswa Kolektif -->
-<div id="modal-edit-student" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm p-4 flex items-center justify-center">
+<div id="modal-edit-student" class="hidden fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm p-4 flex items-center justify-center">
   <div class="w-full max-w-2xl rounded-2xl bg-th-surface border border-th-border-strong p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
     <div class="flex items-center justify-between mb-4">
       <h3 class="font-heading font-extrabold text-lg text-th-ink">Edit Biodata Siswa Kolektif</h3>

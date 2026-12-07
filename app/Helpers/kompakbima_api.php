@@ -541,7 +541,7 @@ function handle_kompakbima_api(string $method, string $path, KompakbimaModel $re
         $dataUrl = is_string($body['dataUrl'] ?? null) ? trim($body['dataUrl']) : '';
         $slot = sanitize_slug((string)($body['slot'] ?? 'cert-asset'));
         if ($dataUrl === '' || !validate_safe_image_source($dataUrl)) {
-            json_response(['error' => 'Format gambar harus PNG, JPG, atau WebP maksimal 1,5 MB.'], 400);
+            json_response(['error' => 'Format gambar harus PNG, JPG, WebP, atau SVG (maksimal 2,5 MB).'], 400);
         }
         $savedPath = save_certificate_image_data_url($dataUrl, 'cert-' . ($slot ?: 'asset'));
         if ($savedPath === null) {
