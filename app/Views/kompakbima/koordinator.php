@@ -100,28 +100,44 @@ document.addEventListener('DOMContentLoaded', function () {
     var c = state.coordinator;
     if (!c) return;
 
+    var certCfg = (state.settings && state.settings.certificate) || {};
+    var certEnabled = certCfg.certificateEnabled !== false;
+    function hasCertResult(p) {
+      return Boolean(p && (p.peringkat || p.goldenTicket || p.skorAkhir != null || (Array.isArray(p.nilaiDetail) && p.nilaiDetail.length > 0) || p.nomorSertifikat));
+    }
+
     var list = state.participants;
     var filtered = getFiltered();
     var paidCount = list.filter(function (p) { return p.hasPaymentProof; }).length;
     var lunasCount = list.filter(function (p) { return p.paymentStatus === 'lunas'; }).length;
     var needReprint = list.filter(function (p) { return p.dataRevision > p.pdfDownloadedRevision; }).length;
+    var certReadyCount = list.filter(hasCertResult).length;
     var selectedCount = Object.keys(state.selectedIds).filter(function (k) { return state.selectedIds[k]; }).length;
     var verifJadwal = (state.settings && state.settings.verificationPeriodLabel) || '19–21 Januari 2027';
 
     var rowsDesktop = filtered.map(function (p) {
       var pass = state.revealedPasswords[p.id] || p.portalPassword;
       var checked = Boolean(state.selectedIds[p.id]);
+      var hasResult = hasCertResult(p);
       return '<tr class="border-b border-th-border hover:bg-th-hover">' +
         '<td class="py-3 px-3"><input type="checkbox" class="chk-student accent-emerald-500" data-id="' + U.escapeHtml(p.id) + '" ' + (checked ? 'checked' : '') + ' /></td>' +
         '<td class="py-3 px-3 font-bold text-th-ink whitespace-nowrap">' + U.escapeHtml(p.registrationCode) + (p.dataRevision > p.pdfDownloadedRevision ? ' <span class="text-[10px] text-amber-700 dark:text-amber-300">(Revisi #' + p.dataRevision + ')</span>' : '') + '</td>' +
-        '<td class="py-3 px-3"><p class="font-semibold text-th-ink">' + U.escapeHtml(p.nama) + '</p><p class="text-[11px] text-th-ink-muted">' + U.escapeHtml(U.formatTtlDisplay(p.tempatLahir, p.tanggalLahir)) + '</p></td>' +
+        '<td class="py-3 px-3"><p class="font-semibold text-th-ink">' + U.escapeHtml(p.nama) +
+          (p.goldenTicket ? ' <span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-brand-darker text-[10px] font-black ml-1">Golden Ticket</span>' : '') +
+        '</p><p class="text-[11px] text-th-ink-muted">' + U.escapeHtml(U.formatTtlDisplay(p.tempatLahir, p.tanggalLahir)) +
+          (hasResult ? ' · Rank #' + U.escapeHtml(p.peringkat || '-') + ' · Skor ' + U.escapeHtml(p.skorAkhir != null ? p.skorAkhir : '-') : '') +
+        '</p></td>' +
         '<td class="py-3 px-3 text-xs"><p>User: <strong class="text-th-accent-ink">' + U.escapeHtml(p.portalUsername) + '</strong></p><p>Pass: <strong class="text-th-ink">' + U.escapeHtml(pass || '(Belum tersedia)') + '</strong> <button type="button" class="btn-reset-stu text-[11px] text-amber-700 dark:text-amber-300 hover:underline ml-1" data-id="' + U.escapeHtml(p.id) + '">Reset</button></p></td>' +
         '<td class="py-3 px-3 text-xs">' + (p.paymentStatus === 'lunas' ? '<span class="text-th-accent-ink font-bold">Lunas</span>' : (p.hasPaymentProof ? '<span class="text-amber-700 dark:text-amber-300 font-bold">Menunggu Verifikasi</span>' : '<span class="text-red-600 dark:text-rose-300">Belum Bayar</span>')) + '</td>' +
         '<td class="py-3 px-3 text-xs text-th-ink">' + U.escapeHtml(p.nomorTes || '-') + '</td>' +
-        '<td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">' +
+        '<td class="py-3 px-3 text-right whitespace-nowrap space-x-1">' +
           '<button type="button" class="btn-edit-stu px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-hover border border-th-border text-xs text-th-ink" data-id="' + U.escapeHtml(p.id) + '">Edit</button>' +
           '<button type="button" class="btn-pdf-stu px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-hover border border-th-border text-xs text-th-ink" data-id="' + U.escapeHtml(p.id) + '">Bukti</button>' +
           '<button type="button" class="btn-card-stu px-2.5 py-1 rounded-lg bg-brand-mint/20 hover:bg-brand-mint/30 text-xs text-th-accent-ink font-semibold disabled:opacity-30" ' + (!p.hasPaymentProof ? 'disabled' : '') + ' data-id="' + U.escapeHtml(p.id) + '">Kartu</button>' +
+          (certEnabled && hasResult
+            ? '<button type="button" class="btn-cert-stu px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-xs text-violet-700 dark:text-violet-200 font-semibold" data-id="' + U.escapeHtml(p.id) + '">Sertifikat</button>' +
+              '<button type="button" class="btn-cert-print-stu px-2 py-1 rounded-lg bg-th-surface hover:bg-th-hover border border-th-border text-xs text-th-ink" data-id="' + U.escapeHtml(p.id) + '">Cetak</button>'
+            : '') +
         '</td>' +
       '</tr>';
     }).join('');
@@ -129,20 +145,25 @@ document.addEventListener('DOMContentLoaded', function () {
     var cardsMobile = filtered.map(function (p) {
       var pass = state.revealedPasswords[p.id] || p.portalPassword;
       var checked = Boolean(state.selectedIds[p.id]);
+      var hasResult = hasCertResult(p);
       return '<div class="rounded-xl bg-th-surface-alt/80 border border-th-border p-4 space-y-2.5">' +
         '<div class="flex items-start justify-between gap-2">' +
           '<label class="flex items-center gap-2 text-xs font-bold text-th-ink"><input type="checkbox" class="chk-student accent-emerald-500" data-id="' + U.escapeHtml(p.id) + '" ' + (checked ? 'checked' : '') + ' /> ' + U.escapeHtml(p.registrationCode) + '</label>' +
           '<span class="text-[11px] font-bold ' + (p.paymentStatus === 'lunas' ? 'text-th-accent-ink' : (p.hasPaymentProof ? 'text-amber-700 dark:text-amber-300' : 'text-red-600 dark:text-rose-300')) + '">' + (p.paymentStatus === 'lunas' ? 'Lunas' : (p.hasPaymentProof ? 'Bukti Diunggah' : 'Belum Bayar')) + '</span>' +
         '</div>' +
-        '<p class="font-heading font-bold text-sm text-th-ink">' + U.escapeHtml(p.nama) + '</p>' +
+        '<p class="font-heading font-bold text-sm text-th-ink">' + U.escapeHtml(p.nama) + (p.goldenTicket ? ' <span class="px-1.5 py-0.5 rounded bg-amber-400 text-brand-darker text-[10px] font-black ml-1">Golden Ticket</span>' : '') + '</p>' +
         '<div class="text-xs text-th-ink-muted space-y-0.5">' +
           '<p>Username: <strong class="text-th-accent-ink">' + U.escapeHtml(p.portalUsername) + '</strong> · Pass: <strong class="text-th-ink">' + U.escapeHtml(pass || '-') + '</strong></p>' +
-          '<p>Nomor Tes: <strong class="text-th-ink">' + U.escapeHtml(p.nomorTes || '-') + '</strong></p>' +
+          '<p>Nomor Tes: <strong class="text-th-ink">' + U.escapeHtml(p.nomorTes || '-') + '</strong>' + (hasResult ? ' · Rank #' + U.escapeHtml(p.peringkat || '-') + ' (Skor ' + U.escapeHtml(p.skorAkhir != null ? p.skorAkhir : '-') + ')' : '') + '</p>' +
         '</div>' +
         '<div class="flex flex-wrap gap-2 pt-1">' +
           '<button type="button" class="btn-edit-stu px-3 py-1.5 rounded-lg bg-th-surface border border-th-border text-xs text-th-ink" data-id="' + U.escapeHtml(p.id) + '">Edit</button>' +
           '<button type="button" class="btn-pdf-stu px-3 py-1.5 rounded-lg bg-th-surface border border-th-border text-xs text-th-ink" data-id="' + U.escapeHtml(p.id) + '">Bukti PDF</button>' +
           '<button type="button" class="btn-card-stu px-3 py-1.5 rounded-lg bg-brand-mint/20 text-xs text-th-accent-ink font-semibold disabled:opacity-30" ' + (!p.hasPaymentProof ? 'disabled' : '') + ' data-id="' + U.escapeHtml(p.id) + '">Kartu Tes</button>' +
+          (certEnabled && hasResult
+            ? '<button type="button" class="btn-cert-stu px-3 py-1.5 rounded-lg bg-violet-500/15 border border-violet-500/30 text-xs text-violet-700 dark:text-violet-200 font-semibold" data-id="' + U.escapeHtml(p.id) + '">Sertifikat PDF</button>' +
+              '<button type="button" class="btn-cert-print-stu px-3 py-1.5 rounded-lg bg-th-surface border border-th-border text-xs text-th-ink" data-id="' + U.escapeHtml(p.id) + '">Cetak</button>'
+            : '') +
           '<button type="button" class="btn-reset-stu px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-xs text-amber-800 dark:text-amber-200 font-semibold" data-id="' + U.escapeHtml(p.id) + '">Reset Pass</button>' +
         '</div>' +
       '</div>';
@@ -160,10 +181,14 @@ document.addEventListener('DOMContentLoaded', function () {
               '<span>Password PJ: <strong class="text-th-accent-ink">' + U.escapeHtml(c.portalPassword || '(Gunakan password saat daftar)') + '</strong></span>' +
             '</div>' +
           '</div>' +
-          '<div class="flex flex-wrap gap-2 w-full lg:w-auto lg:max-w-md lg:justify-end">' +
+          '<div class="flex flex-wrap gap-2 w-full lg:w-auto lg:max-w-lg lg:justify-end">' +
             '<button id="btn-pj-cred-pdf" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-th-surface-alt hover:bg-th-hover border border-th-border text-th-ink font-heading font-bold text-xs">Unduh Kredensial PJ (PDF)</button>' +
             '<button id="btn-all-proof-pdf" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-th-surface-alt hover:bg-th-hover border border-th-border text-th-ink font-heading font-bold text-xs">PDF Semua Bukti Daftar</button>' +
             '<button id="btn-all-card-pdf" type="button" ' + (paidCount === 0 ? 'disabled' : '') + ' class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-brand-mint hover:bg-brand-mintHover disabled:opacity-40 text-brand-darker font-heading font-extrabold text-xs">PDF Semua Nomor Tes</button>' +
+            (certEnabled && certReadyCount > 0
+              ? '<button id="btn-all-cert-pdf" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-heading font-extrabold text-xs">PDF Semua Sertifikat (' + certReadyCount + ')</button>' +
+                '<button id="btn-all-cert-print" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-th-surface-alt hover:bg-th-hover border border-th-border text-th-ink font-heading font-bold text-xs">Cetak Semua Sertifikat</button>'
+              : '') +
           '</div>' +
         '</div>' +
 
@@ -255,6 +280,38 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
 
+    var certCfg = (state.settings && state.settings.certificate) || {};
+    function isCertReady(p) {
+      return Boolean(p && (p.peringkat || p.goldenTicket || p.skorAkhir != null || (Array.isArray(p.nilaiDetail) && p.nilaiDetail.length > 0) || p.nomorSertifikat));
+    }
+
+    var allCertPdfBtn = document.getElementById('btn-all-cert-pdf');
+    if (allCertPdfBtn) {
+      allCertPdfBtn.addEventListener('click', async function () {
+        var ready = state.participants.filter(isCertReady);
+        if (ready.length === 0) return;
+        try {
+          var safeSchool = (state.coordinator.asalSekolah || 'Sekolah').replace(/[^a-zA-Z0-9]/g, '_');
+          await U.downloadCertificatePdf(ready, certCfg, 'Sertifikat-Kolektif-' + safeSchool + '.pdf');
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+    }
+
+    var allCertPrintBtn = document.getElementById('btn-all-cert-print');
+    if (allCertPrintBtn) {
+      allCertPrintBtn.addEventListener('click', async function () {
+        var ready = state.participants.filter(isCertReady);
+        if (ready.length === 0) return;
+        try {
+          await U.printCertificateAuto(ready, certCfg);
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+    }
+
     document.getElementById('btn-koor-template').addEventListener('click', function () {
       U.downloadKolektifTemplate();
     });
@@ -333,6 +390,32 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!p) return;
         try {
           await U.downloadTestCardPdf([p], 'Kartu-Tes-' + p.registrationCode + '.pdf');
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+    });
+
+    document.querySelectorAll('.btn-cert-stu').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-id');
+        var p = state.participants.find(function (x) { return x.id === id; });
+        if (!p) return;
+        try {
+          await U.downloadCertificatePdf([p], certCfg);
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+    });
+
+    document.querySelectorAll('.btn-cert-print-stu').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var id = btn.getAttribute('data-id');
+        var p = state.participants.find(function (x) { return x.id === id; });
+        if (!p) return;
+        try {
+          await U.printCertificateAuto([p], certCfg);
         } catch (err) {
           showAlert(err.message, true);
         }

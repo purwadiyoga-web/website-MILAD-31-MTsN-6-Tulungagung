@@ -16,6 +16,8 @@ class KompakbimaModel
         $this->driver = ($driver === 'mysql' && extension_loaded('pdo_mysql')) ? 'mysql' : 'json';
     }
 
+    private bool $mysqlSchemaChecked = false;
+
     private function getPdo(): PDO
     {
         if ($this->pdo !== null) {
@@ -33,7 +35,172 @@ class KompakbimaModel
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        $this->ensureMysqlCertificateColumns($this->pdo);
         return $this->pdo;
+    }
+
+    private function ensureMysqlCertificateColumns(PDO $pdo): void
+    {
+        if ($this->mysqlSchemaChecked) {
+            return;
+        }
+        $this->mysqlSchemaChecked = true;
+        try {
+            $colNo = $pdo->query("SHOW COLUMNS FROM kompakbima_participants LIKE 'nomor_sertifikat'")->fetch();
+            if (!$colNo) {
+                $pdo->exec("ALTER TABLE kompakbima_participants ADD COLUMN nomor_sertifikat VARCHAR(80) NULL AFTER golden_ticket");
+            }
+            $colDetail = $pdo->query("SHOW COLUMNS FROM kompakbima_participants LIKE 'nilai_detail_json'")->fetch();
+            if (!$colDetail) {
+                $pdo->exec("ALTER TABLE kompakbima_participants ADD COLUMN nilai_detail_json TEXT NULL AFTER nomor_sertifikat");
+            }
+            $colCert = $pdo->query("SHOW COLUMNS FROM kompakbima_settings LIKE 'certificate_json'")->fetch();
+            if (!$colCert) {
+                $pdo->exec("ALTER TABLE kompakbima_settings ADD COLUMN certificate_json LONGTEXT NULL AFTER exam_link_enabled");
+            }
+        } catch (Throwable $e) {
+            // Abaikan jika hak ALTER tidak tersedia atau tabel belum dibuat
+        }
+    }
+
+    public static function defaultCertificateSettings(): array
+    {
+        return [
+            'certificateEnabled' => true,
+            'goldenTitle' => 'Sertifikat Golden Ticket',
+            'regularTitle' => 'Sertifikat Peserta Kompak Bima',
+            'cityDate' => 'Tulungagung, 24 Januari 2027',
+            'numberTemplate' => '{NO}/KPB-31/MTsN6.TA/I/2027',
+            'kemenagLogoUrl' => 'assets/images/cert/logo-kemenag.svg',
+            'madrasahLogoUrl' => 'assets/images/cert/logo-mtsn6.png',
+            'miladLogoUrl' => 'assets/images/favicon.png',
+            'partnerLogoUrl' => '',
+            'ketuaPanitia' => [
+                'roleLabel' => 'Ketua Panitia KOMPAKBIMA',
+                'name' => 'Fatatik Nuriana',
+                'nip' => '',
+                'signatureUrl' => '',
+                'stampUrl' => '',
+            ],
+            'kepalaMadrasah' => [
+                'roleLabel' => 'Kepala MTsN 6 Tulungagung',
+                'name' => 'Sri Utami, M.Pd.I',
+                'nip' => '19731209 199903 2 001',
+                'signatureUrl' => 'assets/images/cert/ttd-kepala-madrasah.png',
+                'stampUrl' => 'assets/images/cert/stempel-madrasah.png',
+            ],
+            'rekanan' => [
+                'roleLabel' => 'Branch Manager Genza Education',
+                'subLabel' => 'Cabang Kalangbret, Kabupaten Tulungagung',
+                'name' => 'Atik Agustina, M.Pd',
+                'signatureUrl' => 'assets/images/cert/ttd-genza.png',
+                'stampUrl' => 'assets/images/cert/stempel-genza.png',
+            ],
+        ];
+    }
+
+    private function normalizeCertImageField(mixed $value, string $prefix, string $fallback = ''): string
+    {
+        if (!is_string($value)) {
+            return $fallback;
+        }
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return '';
+        }
+        if (str_starts_with($trimmed, 'data:image/')) {
+            $saved = save_certificate_image_data_url($trimmed, $prefix);
+            return $saved !== null ? $saved : $fallback;
+        }
+        return validate_safe_link_or_asset($trimmed) ? $trimmed : $fallback;
+    }
+
+    public function normalizeCertificateSettings(mixed $raw, ?array $current = null): array
+    {
+        $base = is_array($current) ? array_replace_recursive(self::defaultCertificateSettings(), $current) : self::defaultCertificateSettings();
+        if (!is_array($raw)) {
+            return $base;
+        }
+        $out = $base;
+        if (array_key_exists('certificateEnabled', $raw)) {
+            $out['certificateEnabled'] = (bool)$raw['certificateEnabled'];
+        }
+        foreach (['goldenTitle', 'regularTitle', 'cityDate', 'numberTemplate'] as $txtKey) {
+            if (array_key_exists($txtKey, $raw) && is_string($raw[$txtKey])) {
+                $clean = sanitize_text($raw[$txtKey], 120);
+                if ($clean !== '') {
+                    $out[$txtKey] = $clean;
+                }
+            }
+        }
+        foreach ([
+            'kemenagLogoUrl' => 'cert-logo-kemenag',
+            'madrasahLogoUrl' => 'cert-logo-mtsn6',
+            'miladLogoUrl' => 'cert-logo-milad',
+            'partnerLogoUrl' => 'cert-logo-partner',
+        ] as $imgKey => $prefix) {
+            if (array_key_exists($imgKey, $raw)) {
+                $out[$imgKey] = $this->normalizeCertImageField($raw[$imgKey], $prefix, (string)($base[$imgKey] ?? ''));
+            }
+        }
+
+        foreach (['ketuaPanitia', 'kepalaMadrasah', 'rekanan'] as $sigKey) {
+            $inSig = is_array($raw[$sigKey] ?? null) ? $raw[$sigKey] : [];
+            $curSig = is_array($base[$sigKey] ?? null) ? $base[$sigKey] : [];
+            if (array_key_exists('roleLabel', $inSig)) {
+                $v = sanitize_text($inSig['roleLabel'], 120);
+                if ($v !== '') {
+                    $curSig['roleLabel'] = $v;
+                }
+            }
+            if ($sigKey === 'rekanan' && array_key_exists('subLabel', $inSig)) {
+                $curSig['subLabel'] = sanitize_text($inSig['subLabel'], 140);
+            }
+            if (array_key_exists('name', $inSig)) {
+                $curSig['name'] = sanitize_text($inSig['name'], 120);
+            }
+            if ($sigKey !== 'rekanan' && array_key_exists('nip', $inSig)) {
+                $curSig['nip'] = sanitize_text($inSig['nip'], 60);
+            }
+            if (array_key_exists('signatureUrl', $inSig)) {
+                $curSig['signatureUrl'] = $this->normalizeCertImageField($inSig['signatureUrl'], 'cert-ttd-' . $sigKey, (string)($curSig['signatureUrl'] ?? ''));
+            }
+            if (array_key_exists('stampUrl', $inSig)) {
+                $curSig['stampUrl'] = $this->normalizeCertImageField($inSig['stampUrl'], 'cert-stamp-' . $sigKey, (string)($curSig['stampUrl'] ?? ''));
+            }
+            $out[$sigKey] = $curSig;
+        }
+
+        return $out;
+    }
+
+    private function normalizeNilaiDetail(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $clean = [];
+        foreach ($raw as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $mapel = sanitize_text($item['mapel'] ?? '', 80);
+            $val = $item['nilai'] ?? null;
+            if ($mapel === '' || $val === null || $val === '') {
+                continue;
+            }
+            if (is_numeric($val)) {
+                $num = (float)$val;
+                $valClean = (floor($num) == $num) ? (int)$num : round($num, 2);
+            } else {
+                $valClean = sanitize_text((string)$val, 24);
+            }
+            $clean[] = ['mapel' => $mapel, 'nilai' => $valClean];
+            if (count($clean) >= 12) {
+                break;
+            }
+        }
+        return $clean;
     }
 
     private function createInitialState(): array
@@ -46,6 +213,7 @@ class KompakbimaModel
                 'registrationOpen' => false,
                 'examLink' => '',
                 'examLinkEnabled' => false,
+                'certificate' => self::defaultCertificateSettings(),
                 'updatedAt' => gmdate('c'),
             ],
             'admin' => [
@@ -185,16 +353,24 @@ class KompakbimaModel
                 'peringkat' => $row['peringkat'] !== null ? (int)$row['peringkat'] : null,
                 'skorAkhir' => $row['skor_akhir'] !== null ? (float)$row['skor_akhir'] : null,
                 'goldenTicket' => (bool)$row['golden_ticket'],
+                'nomorSertifikat' => isset($row['nomor_sertifikat']) && $row['nomor_sertifikat'] !== '' ? (string)$row['nomor_sertifikat'] : null,
+                'nilaiDetail' => $this->normalizeNilaiDetail(
+                    !empty($row['nilai_detail_json']) ? json_decode((string)$row['nilai_detail_json'], true) : []
+                ),
                 'createdAt' => gmdate('c', strtotime($row['created_at'])),
                 'updatedAt' => gmdate('c', strtotime($row['updated_at'])),
             ];
         }
 
         $settingsRow = $pdo->query("SELECT * FROM kompakbima_settings WHERE id = 'default' LIMIT 1")->fetch();
+        $decodedCert = ($settingsRow && !empty($settingsRow['certificate_json']))
+            ? json_decode((string)$settingsRow['certificate_json'], true)
+            : null;
         $settings = $settingsRow ? [
             'registrationOpen' => (bool)$settingsRow['registration_open'],
             'examLink' => (string)$settingsRow['exam_link'],
             'examLinkEnabled' => (bool)$settingsRow['exam_link_enabled'],
+            'certificate' => $this->normalizeCertificateSettings($decodedCert),
             'updatedAt' => gmdate('c', strtotime($settingsRow['updated_at'])),
         ] : $this->createInitialState()['settings'];
 
@@ -219,19 +395,25 @@ class KompakbimaModel
         $pdo = $this->getPdo();
 
         // Sinkronisasi settings
+        $certJson = json_encode(
+            $this->normalizeCertificateSettings($state['settings']['certificate'] ?? null),
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
         $stmtSet = $pdo->prepare(
-            "INSERT INTO kompakbima_settings (id, registration_open, exam_link, exam_link_enabled, updated_at)
-             VALUES ('default', ?, ?, ?, ?)
+            "INSERT INTO kompakbima_settings (id, registration_open, exam_link, exam_link_enabled, certificate_json, updated_at)
+             VALUES ('default', ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                registration_open = VALUES(registration_open),
                exam_link = VALUES(exam_link),
                exam_link_enabled = VALUES(exam_link_enabled),
+               certificate_json = VALUES(certificate_json),
                updated_at = VALUES(updated_at)"
         );
         $stmtSet->execute([
             $state['settings']['registrationOpen'] ? 1 : 0,
             $state['settings']['examLink'] ?? '',
             $state['settings']['examLinkEnabled'] ? 1 : 0,
+            $certJson,
             date('Y-m-d H:i:s', strtotime($state['settings']['updatedAt'] ?? 'now')),
         ]);
 
@@ -291,8 +473,8 @@ class KompakbimaModel
                 nama, alamat, tempat_lahir, tanggal_lahir, asal_sekolah, nama_penanggung_jawab, no_hp_penanggung_jawab,
                 payment_proof_file_name, payment_proof_data_url, payment_uploaded_at, payment_status,
                 verification_status, verification_note, data_revision, pdf_downloaded_revision,
-                nomor_tes, test_username, test_password, peringkat, skor_akhir, golden_ticket, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                nomor_tes, test_username, test_password, peringkat, skor_akhir, golden_ticket, nomor_sertifikat, nilai_detail_json, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                portal_password_hash = VALUES(portal_password_hash),
                portal_password_encrypted = VALUES(portal_password_encrypted),
@@ -317,9 +499,13 @@ class KompakbimaModel
                peringkat = VALUES(peringkat),
                skor_akhir = VALUES(skor_akhir),
                golden_ticket = VALUES(golden_ticket),
+               nomor_sertifikat = VALUES(nomor_sertifikat),
+               nilai_detail_json = VALUES(nilai_detail_json),
                updated_at = VALUES(updated_at)"
         );
         foreach ($state['participants'] as $p) {
+            $detailArr = $this->normalizeNilaiDetail($p['nilaiDetail'] ?? []);
+            $detailJson = count($detailArr) > 0 ? json_encode($detailArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
             $stmtPart->execute([
                 $p['id'],
                 $p['registrationCode'],
@@ -349,6 +535,8 @@ class KompakbimaModel
                 $p['peringkat'],
                 $p['skorAkhir'],
                 !empty($p['goldenTicket']) ? 1 : 0,
+                $p['nomorSertifikat'] ?? null,
+                $detailJson,
                 date('Y-m-d H:i:s', strtotime($p['createdAt'] ?? 'now')),
                 date('Y-m-d H:i:s', strtotime($p['updatedAt'] ?? 'now')),
             ]);
@@ -385,6 +573,8 @@ class KompakbimaModel
             'peringkat' => $record['peringkat'],
             'skorAkhir' => $record['skorAkhir'],
             'goldenTicket' => (bool)$record['goldenTicket'],
+            'nomorSertifikat' => $record['nomorSertifikat'] ?? null,
+            'nilaiDetail' => $this->normalizeNilaiDetail($record['nilaiDetail'] ?? []),
             'createdAt' => $record['createdAt'],
             'updatedAt' => $record['updatedAt'],
         ];
@@ -432,6 +622,7 @@ class KompakbimaModel
                 $regOpen = false;
             }
         }
+        $cert = $this->normalizeCertificateSettings($s['certificate'] ?? null);
         return [
             'registrationOpen' => $regOpen,
             'registrationDeadlineLabel' => $ev['schedule']['registrationPeriod'] ?? '7 – 16 Januari 2027 (Pukul 12.00 WIB)',
@@ -444,6 +635,7 @@ class KompakbimaModel
             'examLinkEnabled' => (bool)($s['examLinkEnabled'] ?? false),
             'whatsappGroupUrl' => $regOpen ? (string)($ev['registration']['whatsappGroupUrl'] ?? '') : '',
             'whatsappGroupLabel' => (string)($ev['registration']['whatsappGroupLabel'] ?? 'Grup WA Info KOMPAKBIMA'),
+            'certificate' => $cert,
         ];
     }
 
@@ -493,6 +685,8 @@ class KompakbimaModel
                 'peringkat' => null,
                 'skorAkhir' => null,
                 'goldenTicket' => false,
+                'nomorSertifikat' => null,
+                'nilaiDetail' => [],
                 'createdAt' => $now,
                 'updatedAt' => $now,
             ];
@@ -573,6 +767,8 @@ class KompakbimaModel
                     'peringkat' => null,
                     'skorAkhir' => null,
                     'goldenTicket' => false,
+                    'nomorSertifikat' => null,
+                    'nilaiDetail' => [],
                     'createdAt' => $now,
                     'updatedAt' => $now,
                 ];
@@ -641,6 +837,8 @@ class KompakbimaModel
                     'peringkat' => null,
                     'skorAkhir' => null,
                     'goldenTicket' => false,
+                    'nomorSertifikat' => null,
+                    'nilaiDetail' => [],
                     'createdAt' => $now,
                     'updatedAt' => $now,
                 ];
@@ -980,6 +1178,25 @@ class KompakbimaModel
                 if (array_key_exists('verificationNote', $options)) {
                     $p['verificationNote'] = $options['verificationNote'] ? sanitize_text($options['verificationNote'], 300) : null;
                 }
+                if (array_key_exists('nomorSertifikat', $options)) {
+                    $ns = sanitize_text($options['nomorSertifikat'] ?? '', 80);
+                    $p['nomorSertifikat'] = $ns !== '' ? $ns : null;
+                }
+                if (array_key_exists('peringkat', $options)) {
+                    $rk = (int)$options['peringkat'];
+                    $p['peringkat'] = $rk > 0 ? $rk : null;
+                }
+                if (array_key_exists('skorAkhir', $options)) {
+                    $p['skorAkhir'] = ($options['skorAkhir'] !== null && $options['skorAkhir'] !== '' && is_numeric($options['skorAkhir']))
+                        ? (float)$options['skorAkhir']
+                        : null;
+                }
+                if (array_key_exists('goldenTicket', $options)) {
+                    $p['goldenTicket'] = !empty($options['goldenTicket']);
+                }
+                if (array_key_exists('nilaiDetail', $options)) {
+                    $p['nilaiDetail'] = $this->normalizeNilaiDetail($options['nilaiDetail']);
+                }
                 $p['updatedAt'] = gmdate('c');
                 return $this->toPublicParticipant($p);
             }
@@ -1091,10 +1308,30 @@ class KompakbimaModel
                     if (strtoupper($p['registrationCode']) === $code) {
                         $rank = (int)($row['peringkat'] ?? 0);
                         $p['peringkat'] = $rank > 0 ? $rank : null;
-                        $p['skorAkhir'] = (isset($row['skorAkhir']) && $row['skorAkhir'] !== '' && is_numeric($row['skorAkhir']))
-                            ? (float)$row['skorAkhir']
-                            : null;
+                        $nilaiDetail = $this->normalizeNilaiDetail($row['nilaiDetail'] ?? []);
+                        if (count($nilaiDetail) > 0) {
+                            $p['nilaiDetail'] = $nilaiDetail;
+                        }
+                        if (isset($row['skorAkhir']) && $row['skorAkhir'] !== '' && is_numeric($row['skorAkhir'])) {
+                            $p['skorAkhir'] = (float)$row['skorAkhir'];
+                        } elseif (count($nilaiDetail) > 0) {
+                            $numVals = array_values(array_filter(array_map(
+                                fn($d) => is_numeric($d['nilai']) ? (float)$d['nilai'] : null,
+                                $nilaiDetail
+                            ), fn($v) => $v !== null));
+                            $p['skorAkhir'] = count($numVals) > 0 ? round(array_sum($numVals) / count($numVals), 2) : null;
+                        } else {
+                            $p['skorAkhir'] = null;
+                        }
                         $p['goldenTicket'] = !empty($row['goldenTicket']);
+                        if (array_key_exists('nomorSertifikat', $row)) {
+                            $ns = sanitize_text($row['nomorSertifikat'] ?? '', 80);
+                            if ($ns !== '') {
+                                $p['nomorSertifikat'] = $ns;
+                            } elseif (!isset($p['nomorSertifikat'])) {
+                                $p['nomorSertifikat'] = null;
+                            }
+                        }
                         $p['updatedAt'] = $now;
                         $updatedCount++;
                         $found = true;
@@ -1122,6 +1359,10 @@ class KompakbimaModel
             }
             if (isset($payload['examLinkEnabled']) && is_bool($payload['examLinkEnabled'])) {
                 $state['settings']['examLinkEnabled'] = $payload['examLinkEnabled'];
+            }
+            if (isset($payload['certificate']) && is_array($payload['certificate'])) {
+                $curCert = $state['settings']['certificate'] ?? self::defaultCertificateSettings();
+                $state['settings']['certificate'] = $this->normalizeCertificateSettings($payload['certificate'], $curCert);
             }
             $state['settings']['updatedAt'] = gmdate('c');
             return $this->getSettings($state);

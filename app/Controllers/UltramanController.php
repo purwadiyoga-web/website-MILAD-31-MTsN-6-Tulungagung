@@ -345,6 +345,52 @@ class UltramanController extends Controller
                 $this->setFlash('success', 'Pengaturan portal & ujian KOMPAKBIMA berhasil disimpan.');
                 $this->redirectToTab('system');
 
+            case 'update_kompakbima_certificate':
+                $imgMimes = ['image/png', 'image/jpeg', 'image/webp'];
+                $resolveUploadedOrField = function (string $fileField, string $textField, string $prefix) use ($imgMimes): string {
+                    $up = $this->handleFileUpload($fileField, $imgMimes, 'assets/images/cert', $prefix, 2500000);
+                    if ($up !== null) {
+                        return $up['relativePath'];
+                    }
+                    return trim((string)($_POST[$textField] ?? ''));
+                };
+
+                $certPayload = [
+                    'certificateEnabled' => !empty($_POST['certificateEnabled']),
+                    'goldenTitle' => (string)($_POST['goldenTitle'] ?? ''),
+                    'regularTitle' => (string)($_POST['regularTitle'] ?? ''),
+                    'cityDate' => (string)($_POST['cityDate'] ?? ''),
+                    'numberTemplate' => (string)($_POST['numberTemplate'] ?? ''),
+                    'kemenagLogoUrl' => $resolveUploadedOrField('cert_kemenag_logo_file', 'kemenagLogoUrl', 'logo-kemenag'),
+                    'madrasahLogoUrl' => $resolveUploadedOrField('cert_madrasah_logo_file', 'madrasahLogoUrl', 'logo-mtsn6'),
+                    'miladLogoUrl' => $resolveUploadedOrField('cert_milad_logo_file', 'miladLogoUrl', 'logo-milad'),
+                    'partnerLogoUrl' => $resolveUploadedOrField('cert_partner_logo_file', 'partnerLogoUrl', 'logo-partner'),
+                    'ketuaPanitia' => [
+                        'roleLabel' => (string)($_POST['ketua_roleLabel'] ?? ''),
+                        'name' => (string)($_POST['ketua_name'] ?? ''),
+                        'nip' => (string)($_POST['ketua_nip'] ?? ''),
+                        'signatureUrl' => $resolveUploadedOrField('cert_ketua_ttd_file', 'ketua_signatureUrl', 'ttd-ketua'),
+                        'stampUrl' => $resolveUploadedOrField('cert_ketua_stamp_file', 'ketua_stampUrl', 'stempel-ketua'),
+                    ],
+                    'kepalaMadrasah' => [
+                        'roleLabel' => (string)($_POST['kepala_roleLabel'] ?? ''),
+                        'name' => (string)($_POST['kepala_name'] ?? ''),
+                        'nip' => (string)($_POST['kepala_nip'] ?? ''),
+                        'signatureUrl' => $resolveUploadedOrField('cert_kepala_ttd_file', 'kepala_signatureUrl', 'ttd-kepala'),
+                        'stampUrl' => $resolveUploadedOrField('cert_kepala_stamp_file', 'kepala_stampUrl', 'stempel-kepala'),
+                    ],
+                    'rekanan' => [
+                        'roleLabel' => (string)($_POST['rekanan_roleLabel'] ?? ''),
+                        'subLabel' => (string)($_POST['rekanan_subLabel'] ?? ''),
+                        'name' => (string)($_POST['rekanan_name'] ?? ''),
+                        'signatureUrl' => $resolveUploadedOrField('cert_rekanan_ttd_file', 'rekanan_signatureUrl', 'ttd-rekanan'),
+                        'stampUrl' => $resolveUploadedOrField('cert_rekanan_stamp_file', 'rekanan_stampUrl', 'stempel-rekanan'),
+                    ],
+                ];
+                $this->kompakbima->adminUpdateSettings(['certificate' => $certPayload]);
+                $this->setFlash('success', 'Pengaturan sertifikat KOMPAKBIMA (penandatangan, TTD, stempel & logo) berhasil disimpan.');
+                $this->redirectToTab('system');
+
             case 'update_kompakbima_admin_auth':
                 if (env_val('KOMPAKBIMA_ADMIN_PASSCODE') !== '') {
                     $this->setFlash('error', 'Password Admin KOMPAKBIMA saat ini dikunci oleh variabel .env KOMPAKBIMA_ADMIN_PASSCODE.');

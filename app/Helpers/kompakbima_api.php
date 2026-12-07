@@ -535,6 +535,21 @@ function handle_kompakbima_api(string $method, string $path, KompakbimaModel $re
         json_response($repo->adminImportRankings($rawRows));
     }
 
+    if ($method === 'POST' && $path === '/api/kompakbima/admin/certificate/upload-image') {
+        require_api_role('admin');
+        $body = read_json_body();
+        $dataUrl = is_string($body['dataUrl'] ?? null) ? trim($body['dataUrl']) : '';
+        $slot = sanitize_slug((string)($body['slot'] ?? 'cert-asset'));
+        if ($dataUrl === '' || !validate_safe_image_source($dataUrl)) {
+            json_response(['error' => 'Format gambar harus PNG, JPG, atau WebP maksimal 1,5 MB.'], 400);
+        }
+        $savedPath = save_certificate_image_data_url($dataUrl, 'cert-' . ($slot ?: 'asset'));
+        if ($savedPath === null) {
+            json_response(['error' => 'Gagal menyimpan file gambar sertifikat.'], 400);
+        }
+        json_response(['url' => $savedPath]);
+    }
+
     if ($method === 'PATCH' && $path === '/api/kompakbima/admin/settings') {
         require_api_role('admin');
         $body = read_json_body();

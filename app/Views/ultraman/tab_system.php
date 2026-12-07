@@ -226,5 +226,303 @@ $exportUrl = ($formActionBase ?? '/ultraman.php') === '/ultraman.php'
         <?php endif; ?>
       </div>
     </div>
+
+    <!-- Pengaturan Sertifikat Otomatis KOMPAKBIMA -->
+    <?php
+      $certCfg = $kSettings['certificate'] ?? KompakbimaModel::defaultCertificateSettings();
+      $ketua = $certCfg['ketuaPanitia'] ?? [];
+      $kepala = $certCfg['kepalaMadrasah'] ?? [];
+      $rekanan = $certCfg['rekanan'] ?? [];
+      $resolvePreviewSrc = static function (string $val): string {
+          $v = trim($val);
+          if ($v === '') return '';
+          if (str_starts_with($v, 'data:image/')) return $v;
+          return resolve_media_url($v);
+      };
+    ?>
+    <div class="rounded-xl bg-th-surface-alt/50 border border-th-border p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-th-border">
+        <div>
+          <h3 class="font-heading font-extrabold text-base text-th-ink">Pengaturan Sertifikat KOMPAKBIMA (PDF &amp; Cetak Otomatis)</h3>
+          <p class="text-xs text-th-ink-muted mt-0.5">
+            Atur format nomor sertifikat, 4 logo header (Kemenag, MTsN 6, Milad 31, Genza), serta 3 penandatangan dengan stempel (layer bawah kiri, 20% menumpuk sisi kiri TTD).
+          </p>
+        </div>
+      </div>
+
+      <form method="post" action="<?= e($actionUrl) ?>" enctype="multipart/form-data" class="space-y-6">
+        <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>" />
+        <input type="hidden" name="action" value="update_kompakbima_certificate" />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="md:col-span-2 lg:col-span-4">
+            <label class="inline-flex items-center gap-2.5 text-xs font-heading font-bold text-th-ink cursor-pointer">
+              <input type="checkbox" name="certificateEnabled" value="1" <?= !empty($certCfg['certificateEnabled']) ? 'checked' : '' ?> class="w-4 h-4 accent-emerald-500" />
+              <span>Aktifkan Unduh PDF &amp; Cetak Sertifikat di Portal Peserta / Koordinator (saat hasil sudah diunggah)</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Judul Sertifikat Golden Ticket</label>
+            <input name="goldenTitle" type="text" required value="<?= e((string)($certCfg['goldenTitle'] ?? 'Sertifikat Golden Ticket')) ?>" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" />
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Judul Sertifikat Peserta Biasa</label>
+            <input name="regularTitle" type="text" required value="<?= e((string)($certCfg['regularTitle'] ?? 'Sertifikat Peserta Kompak Bima')) ?>" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" />
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Template Nomor Sertifikat</label>
+            <input name="numberTemplate" type="text" required value="<?= e((string)($certCfg['numberTemplate'] ?? '{NO}/KPB-31/MTsN6.TA/I/2027')) ?>" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2 text-xs font-mono text-th-ink" />
+            <p class="text-[10px] text-th-ink-subtle mt-1">Placeholder: <code>{NO}</code>, <code>{KODE}</code>, <code>{RANK}</code>, <code>{TAHUN}</code></p>
+          </div>
+          <div>
+            <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Kota &amp; Tanggal Penetapan</label>
+            <input name="cityDate" type="text" required value="<?= e((string)($certCfg['cityDate'] ?? 'Tulungagung, 24 Januari 2027')) ?>" class="w-full rounded-xl bg-th-surface border border-th-border-strong px-3.5 py-2 text-xs text-th-ink" />
+          </div>
+        </div>
+
+        <!-- 4 Logo Sertifikat -->
+        <div class="rounded-xl bg-th-surface border border-th-border p-4 space-y-3">
+          <p class="text-xs font-heading font-extrabold uppercase tracking-wider text-th-accent-ink">4 Logo Header Sertifikat</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <?php
+              $logoSlots = [
+                ['label' => 'Logo Kemenag RI', 'field' => 'kemenagLogoUrl', 'file' => 'cert_kemenag_logo_file', 'val' => (string)($certCfg['kemenagLogoUrl'] ?? 'assets/images/cert/logo-kemenag.svg')],
+                ['label' => 'Logo MTsN 6 Tulungagung', 'field' => 'madrasahLogoUrl', 'file' => 'cert_madrasah_logo_file', 'val' => (string)($certCfg['madrasahLogoUrl'] ?? 'assets/images/cert/logo-mtsn6.png')],
+                ['label' => 'Logo Milad 31', 'field' => 'miladLogoUrl', 'file' => 'cert_milad_logo_file', 'val' => (string)($certCfg['miladLogoUrl'] ?? 'assets/images/favicon.png')],
+                ['label' => 'Logo Genza (Kosong = Auto Rekanan)', 'field' => 'partnerLogoUrl', 'file' => 'cert_partner_logo_file', 'val' => (string)($certCfg['partnerLogoUrl'] ?? '')],
+              ];
+            ?>
+            <?php foreach ($logoSlots as $ls): ?>
+              <?php
+                $previewSrc = $resolvePreviewSrc($ls['val']);
+                if ($ls['field'] === 'partnerLogoUrl' && $previewSrc === '') {
+                    $previewSrc = asset_url('api/kompakbima/partner-logo');
+                }
+              ?>
+              <div class="rounded-xl bg-th-surface-alt/70 border border-th-border p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-heading font-bold text-th-ink"><?= e($ls['label']) ?></span>
+                  <?php if ($previewSrc !== ''): ?>
+                    <img src="<?= e($previewSrc) ?>" alt="<?= e($ls['label']) ?>" class="h-8 w-8 object-contain rounded bg-white p-0.5 border border-th-border shrink-0" />
+                  <?php endif; ?>
+                </div>
+                <input name="<?= e($ls['field']) ?>" type="text" value="<?= e($ls['val']) ?>" placeholder="assets/... atau URL" class="w-full rounded-lg bg-th-surface border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />
+                <input name="<?= e($ls['file']) ?>" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
+              </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+
+        <!-- 3 Penandatangan -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <?php
+            $signers = [
+              [
+                'key' => 'ketua',
+                'heading' => '1. Ketua Panitia KOMPAKBIMA',
+                'hasNip' => true,
+                'hasSub' => false,
+                'roleLabel' => (string)($ketua['roleLabel'] ?? 'Ketua Panitia KOMPAKBIMA'),
+                'subLabel' => '',
+                'name' => (string)($ketua['name'] ?? 'Fatatik Nuriana'),
+                'nip' => (string)($ketua['nip'] ?? ''),
+                'ttd' => (string)($ketua['signatureUrl'] ?? ''),
+                'stamp' => (string)($ketua['stampUrl'] ?? ''),
+              ],
+              [
+                'key' => 'kepala',
+                'heading' => '2. Kepala Madrasah',
+                'hasNip' => true,
+                'hasSub' => false,
+                'roleLabel' => (string)($kepala['roleLabel'] ?? 'Kepala MTsN 6 Tulungagung'),
+                'subLabel' => '',
+                'name' => (string)($kepala['name'] ?? 'Sri Utami, M.Pd.I'),
+                'nip' => (string)($kepala['nip'] ?? '19731209 199903 2 001'),
+                'ttd' => (string)($kepala['signatureUrl'] ?? 'assets/images/cert/ttd-kepala-madrasah.png'),
+                'stamp' => (string)($kepala['stampUrl'] ?? 'assets/images/cert/stempel-madrasah.png'),
+              ],
+              [
+                'key' => 'rekanan',
+                'heading' => '3. Branch Manager Genza',
+                'hasNip' => false,
+                'hasSub' => true,
+                'roleLabel' => (string)($rekanan['roleLabel'] ?? 'Branch Manager Genza Education'),
+                'subLabel' => (string)($rekanan['subLabel'] ?? 'Cabang Kalangbret, Kabupaten Tulungagung'),
+                'name' => (string)($rekanan['name'] ?? 'Atik Agustina, M.Pd'),
+                'nip' => '',
+                'ttd' => (string)($rekanan['signatureUrl'] ?? 'assets/images/cert/ttd-genza.png'),
+                'stamp' => (string)($rekanan['stampUrl'] ?? 'assets/images/cert/stempel-genza.png'),
+              ],
+            ];
+          ?>
+          <?php foreach ($signers as $sg): ?>
+            <?php
+              $k = $sg['key'];
+              $ttdPrev = $resolvePreviewSrc($sg['ttd']);
+              $stPrev = $resolvePreviewSrc($sg['stamp']);
+            ?>
+            <div class="rounded-xl bg-th-surface border border-th-border p-4 space-y-3">
+              <p class="text-xs font-heading font-extrabold text-th-accent-ink"><?= e($sg['heading']) ?></p>
+
+              <div>
+                <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Label Jabatan</label>
+                <input name="<?= e($k) ?>_roleLabel" type="text" value="<?= e($sg['roleLabel']) ?>" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-1.5 text-xs text-th-ink" />
+              </div>
+              <?php if ($sg['hasSub']): ?>
+                <div>
+                  <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Sub-Jabatan / Cabang</label>
+                  <input name="<?= e($k) ?>_subLabel" type="text" value="<?= e($sg['subLabel']) ?>" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-1.5 text-xs text-th-ink" />
+                </div>
+              <?php endif; ?>
+              <div>
+                <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">Nama Penandatangan</label>
+                <input name="<?= e($k) ?>_name" type="text" value="<?= e($sg['name']) ?>" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-1.5 text-xs text-th-ink" />
+              </div>
+              <?php if ($sg['hasNip']): ?>
+                <div>
+                  <label class="block text-[11px] font-heading font-bold text-th-ink-muted mb-1">NIP (Opsional — kosongkan jika belum ada)</label>
+                  <input name="<?= e($k) ?>_nip" type="text" value="<?= e($sg['nip']) ?>" placeholder="Kosongkan jika belum ada NIP" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-3 py-1.5 text-xs font-mono text-th-ink" />
+                </div>
+              <?php endif; ?>
+
+              <!-- Preview Overlap 20% Stempel + TTD -->
+              <div class="rounded-lg bg-white border border-slate-200 p-2">
+                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 text-center">Pratinjau Tumpuk 20% (Stempel Bawah Kiri · TTD Atas Kanan)</p>
+                <div class="relative mx-auto w-[144px] h-[72px] flex items-center justify-center">
+                  <img id="wm-prev-stamp-<?= e($k) ?>" src="<?= e($stPrev) ?>" alt="Stempel" class="<?= $stPrev === '' ? 'hidden ' : '' ?>absolute left-[6px] top-[4px] w-[72px] h-[64px] object-contain z-10 mix-blend-multiply opacity-90" />
+                  <img id="wm-prev-ttd-<?= e($k) ?>" src="<?= e($ttdPrev) ?>" alt="TTD" class="<?= $ttdPrev === '' ? 'hidden ' : '' ?>absolute right-[6px] top-[4px] w-[78px] h-[64px] object-contain z-20 mix-blend-multiply" />
+                  <?php if ($stPrev === '' && $ttdPrev === ''): ?>
+                    <span class="text-[10px] text-slate-400">Belum ada TTD / Stempel</span>
+                  <?php endif; ?>
+                </div>
+              </div>
+
+              <!-- TTD Input: Upload atau Isi Langsung -->
+              <div class="space-y-1.5 pt-1 border-t border-th-border/60">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[11px] font-heading font-bold text-th-ink-muted">Tanda Tangan (Upload / Isi Langsung)</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-wm-draw-ttd="<?= e($k) ?>" class="px-2 py-0.5 rounded bg-brand-mint/20 hover:bg-brand-mint/30 text-th-accent-ink text-[10px] font-bold">Isi Langsung</button>
+                    <button type="button" data-wm-clear-field="ttd-<?= e($k) ?>" class="px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-rose-200 text-[10px] font-bold">Hapus</button>
+                  </div>
+                </div>
+                <input id="wm-inp-ttd-<?= e($k) ?>" name="<?= e($k) ?>_signatureUrl" type="text" value="<?= e($sg['ttd']) ?>" placeholder="Path aset / gambar langsung / URL" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />
+                <input name="cert_<?= e($k) ?>_ttd_file" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-brand-mint/20 file:text-th-accent-ink file:font-bold" />
+              </div>
+
+              <!-- Stempel Input (Opsional) -->
+              <div class="space-y-1.5 pt-1 border-t border-th-border/60">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[11px] font-heading font-bold text-th-ink-muted">Stempel (Opsional)</label>
+                  <button type="button" data-wm-clear-field="stamp-<?= e($k) ?>" class="px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-rose-200 text-[10px] font-bold">Hapus</button>
+                </div>
+                <input id="wm-inp-stamp-<?= e($k) ?>" name="<?= e($k) ?>_stampUrl" type="text" value="<?= e($sg['stamp']) ?>" placeholder="Opsional — kosongkan jika tanpa stempel" class="w-full rounded-lg bg-th-surface-alt border border-th-border-strong px-2.5 py-1.5 text-[11px] text-th-ink" />
+                <input name="cert_<?= e($k) ?>_stamp_file" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-[10px] text-th-ink-muted file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-th-surface-alt file:text-th-ink file:font-bold" />
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+
+        <button type="submit" class="px-6 py-2.5 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs">
+          Simpan Pengaturan Sertifikat KOMPAKBIMA
+        </button>
+      </form>
+    </div>
   </section>
 </div>
+
+<!-- Modal Canvas Tanda Tangan Langsung (Ultraman) -->
+<div id="wm-sig-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center">
+  <div class="w-full max-w-md rounded-2xl bg-th-surface border border-th-border-strong p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-heading font-extrabold text-base text-th-ink">Tanda Tangan Langsung</h3>
+      <button id="wm-sig-close" type="button" class="text-xs font-bold text-th-ink-muted hover:text-th-ink">Tutup</button>
+    </div>
+    <p class="text-xs text-th-ink-muted">Goreskan tanda tangan di kotak putih di bawah ini, lalu klik Terapkan.</p>
+    <canvas id="wm-sig-canvas" width="460" height="200" class="w-full rounded-xl bg-white border-2 border-dashed border-slate-300 touch-none cursor-crosshair"></canvas>
+    <div class="flex items-center justify-between gap-2">
+      <button id="wm-sig-reset" type="button" class="px-4 py-2 rounded-full bg-th-surface-alt hover:bg-th-hover border border-th-border text-xs font-bold text-th-ink">Bersihkan</button>
+      <button id="wm-sig-apply" type="button" class="px-5 py-2 rounded-full bg-brand-mint hover:bg-brand-mintHover text-brand-darker font-heading font-extrabold text-xs">Terapkan TTD</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modal = document.getElementById('wm-sig-modal');
+  var canvas = document.getElementById('wm-sig-canvas');
+  if (!modal || !canvas) return;
+  var ctx = canvas.getContext('2d');
+  var drawing = false;
+  var activeKey = null;
+
+  function getPos(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = canvas.width / rect.width;
+    var scaleY = canvas.height / rect.height;
+    var clientX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
+    var clientY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
+    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  }
+
+  function startDraw(ev) {
+    ev.preventDefault();
+    drawing = true;
+    var p = getPos(ev);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  }
+  function moveDraw(ev) {
+    if (!drawing) return;
+    ev.preventDefault();
+    var p = getPos(ev);
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111827';
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+  function endDraw() { drawing = false; }
+
+  canvas.addEventListener('mousedown', startDraw);
+  canvas.addEventListener('mousemove', moveDraw);
+  window.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('touchstart', startDraw, { passive: false });
+  canvas.addEventListener('touchmove', moveDraw, { passive: false });
+  window.addEventListener('touchend', endDraw);
+
+  document.getElementById('wm-sig-reset').addEventListener('click', function () {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  });
+  document.getElementById('wm-sig-close').addEventListener('click', function () {
+    modal.classList.add('hidden');
+  });
+  document.getElementById('wm-sig-apply').addEventListener('click', function () {
+    if (!activeKey) return;
+    var dataUrl = canvas.toDataURL('image/png');
+    var inp = document.getElementById('wm-inp-ttd-' + activeKey);
+    var prev = document.getElementById('wm-prev-ttd-' + activeKey);
+    if (inp) inp.value = dataUrl;
+    if (prev) { prev.src = dataUrl; prev.classList.remove('hidden'); }
+    modal.classList.add('hidden');
+  });
+
+  document.querySelectorAll('[data-wm-draw-ttd]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeKey = btn.getAttribute('data-wm-draw-ttd');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      modal.classList.remove('hidden');
+    });
+  });
+  document.querySelectorAll('[data-wm-clear-field]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = btn.getAttribute('data-wm-clear-field');
+      var inp = document.getElementById('wm-inp-' + target);
+      var prev = document.getElementById('wm-prev-' + target);
+      if (inp) inp.value = '';
+      if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+    });
+  });
+})();
+</script>

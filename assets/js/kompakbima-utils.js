@@ -623,6 +623,644 @@
     doc.save(fileName);
   }
 
+  // ---- CERTIFICATE ENGINE (A4 Landscape Canvas -> PDF & Auto-Print) ----
+  function resolveAssetOrUrl(raw) {
+    var val = String(raw || '').trim();
+    if (!val) return '';
+    if (val.indexOf('data:image/') === 0 || /^https?:\/\//i.test(val)) return val;
+    return apiUrl('/' + val.replace(/^\/+/, ''));
+  }
+
+  function loadCertificateAsset(src, options) {
+    var opts = options || {};
+    var resolved = resolveAssetOrUrl(src);
+    if (!resolved) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var natW = img.naturalWidth || img.width || 300;
+          var natH = img.naturalHeight || img.height || 300;
+          var maxDim = opts.maxDim || 600;
+          var scale = Math.min(1, maxDim / Math.max(natW, natH));
+          var w = Math.max(1, Math.round(natW * scale));
+          var h = Math.max(1, Math.round(natH * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(null);
+          ctx.clearRect(0, 0, w, h);
+          if (opts.circular) {
+            var sq = Math.min(w, h);
+            canvas.width = sq;
+            canvas.height = sq;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(sq / 2, sq / 2, sq / 2 - 2, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(img, 0, 0, sq, sq);
+            ctx.restore();
+            return resolve({ canvas: canvas, width: sq, height: sq });
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          if (opts.keyWhite) {
+            var imgData = ctx.getImageData(0, 0, w, h);
+            var d = imgData.data;
+            for (var i = 0; i < d.length; i += 4) {
+              if (d[i + 3] === 0) continue;
+              var r = d[i], g = d[i + 1], b = d[i + 2];
+              var minC = Math.min(r, g, b);
+              var avg = (r + g + b) / 3;
+              if (minC > 240 || avg > 245) {
+                d[i + 3] = 0;
+              } else if (minC > 205 && avg > 214) {
+                var factor = Math.max(0, Math.min(1, (245 - avg) / 31));
+                d[i + 3] = Math.round(d[i + 3] * factor);
+              }
+            }
+            ctx.putImageData(imgData, 0, 0);
+          }
+          resolve({ canvas: canvas, width: w, height: h });
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = resolved;
+    });
+  }
+
+  function resolveCertificateNumber(participant, certCfg, indexFallback) {
+    if (participant && participant.nomorSertifikat && String(participant.nomorSertifikat).trim() !== '') {
+      return String(participant.nomorSertifikat).trim();
+    }
+    var tpl = (certCfg && certCfg.numberTemplate) ? String(certCfg.numberTemplate) : '{NO}/KPB-31/MTsN6.TA/I/2027';
+    var seqNum = participant && participant.peringkat ? Number(participant.peringkat) : 0;
+    if (!seqNum && participant && participant.registrationCode) {
+      var m = /(\d+)$/.exec(String(participant.registrationCode));
+      if (m) seqNum = Number(m[1]);
+    }
+    if (!seqNum) seqNum = (indexFallback || 0) + 1;
+    var paddedNo = String(seqNum).padStart(3, '0');
+    return tpl
+      .replace(/\{NO\}/g, paddedNo)
+      .replace(/\{KODE\}/g, String((participant && participant.registrationCode) || paddedNo))
+      .replace(/\{RANK\}/g, participant && participant.peringkat ? String(participant.peringkat) : '-')
+      .replace(/\{TAHUN\}/g, '2027');
+  }
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+    var words = String(text || '').split(/\s+/);
+    var line = '';
+    var curY = y;
+    for (var n = 0; n < words.length; n++) {
+      var testLine = line ? (line + ' ' + words[n]) : words[n];
+      if (ctx.measureText(testLine).width > maxWidth && line) {
+        ctx.fillText(line, x, curY);
+        line = words[n];
+        curY += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    if (line) {
+      ctx.fillText(line, x, curY);
+    }
+    return curY + lineHeight;
+  }
+
+  function drawRoundedBox(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawImageFitInBox(ctx, loaded, bx, by, bw, bh, alpha) {
+    if (!loaded || !loaded.canvas) return;
+    var fit = fitBoxDimensions(loaded.width, loaded.height, bw, bh);
+    var dx = bx + (bw - fit.w) / 2;
+    var dy = by + (bh - fit.h) / 2;
+    ctx.save();
+    if (alpha != null) ctx.globalAlpha = alpha;
+    ctx.drawImage(loaded.canvas, dx, dy, fit.w, fit.h);
+    ctx.restore();
+  }
+
+  async function preloadAllCertificateAssets(certCfg) {
+    var cfg = certCfg || {};
+    var portalMeta = global.KOMPAKBIMA_PORTAL_META || {};
+    var partnerSrc = (cfg.partnerLogoUrl && String(cfg.partnerLogoUrl).trim())
+      ? cfg.partnerLogoUrl
+      : (portalMeta.partnerLogoProxyUrl || 'api/kompakbima/partner-logo');
+
+    var ketua = cfg.ketuaPanitia || {};
+    var kepala = cfg.kepalaMadrasah || {};
+    var rekanan = cfg.rekanan || {};
+
+    var results = await Promise.all([
+      loadCertificateAsset(cfg.kemenagLogoUrl || 'assets/images/cert/logo-kemenag.svg', { maxDim: 420 }),
+      loadCertificateAsset(cfg.madrasahLogoUrl || 'assets/images/cert/logo-mtsn6.png', { maxDim: 420 }),
+      loadCertificateAsset(cfg.miladLogoUrl || 'assets/images/favicon.png', { maxDim: 420, circular: true }),
+      loadCertificateAsset(partnerSrc, { maxDim: 480 }),
+      loadCertificateAsset(ketua.stampUrl, { maxDim: 420, keyWhite: true }),
+      loadCertificateAsset(ketua.signatureUrl, { maxDim: 420, keyWhite: true }),
+      loadCertificateAsset(kepala.stampUrl, { maxDim: 420, keyWhite: true }),
+      loadCertificateAsset(kepala.signatureUrl, { maxDim: 420, keyWhite: true }),
+      loadCertificateAsset(rekanan.stampUrl, { maxDim: 420, keyWhite: true }),
+      loadCertificateAsset(rekanan.signatureUrl, { maxDim: 420, keyWhite: true })
+    ]);
+
+    return {
+      kemenag: results[0],
+      madrasah: results[1],
+      milad: results[2],
+      partner: results[3],
+      ketuaStamp: results[4],
+      ketuaTtd: results[5],
+      kepalaStamp: results[6],
+      kepalaTtd: results[7],
+      rekananStamp: results[8],
+      rekananTtd: results[9]
+    };
+  }
+
+  function renderCertificateCanvas(participant, certCfg, loadedAssets, pageIdx) {
+    var W = 2480;
+    var H = 1754;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    var isGolden = Boolean(participant && participant.goldenTicket);
+    var cfg = certCfg || {};
+
+    // 1. Dasar Putih Bersih (Sesuai permintaan: warna dasar putih)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    if (isGolden) {
+      // GOLDEN TICKET: Lebih colorful menyesuaikan tema website (Ungu #1e1338/#5b2c86 + Mint #28d08a + Emas #f59e0b)
+      var bgAura = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.45, W * 0.62);
+      bgAura.addColorStop(0, 'rgba(40, 208, 138, 0.06)');
+      bgAura.addColorStop(0.55, 'rgba(245, 158, 11, 0.04)');
+      bgAura.addColorStop(1, 'rgba(91, 44, 134, 0.05)');
+      ctx.fillStyle = bgAura;
+      ctx.fillRect(0, 0, W, H);
+
+      // Corner Colorful Ribbons
+      ctx.save();
+      var gradTL = ctx.createLinearGradient(0, 0, 560, 420);
+      gradTL.addColorStop(0, '#1e1338');
+      gradTL.addColorStop(0.6, '#5b2c86');
+      gradTL.addColorStop(1, '#28d08a');
+      ctx.fillStyle = gradTL;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(540, 0);
+      ctx.lineTo(0, 390);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(470, 0);
+      ctx.lineTo(575, 0);
+      ctx.lineTo(0, 415);
+      ctx.lineTo(0, 340);
+      ctx.closePath();
+      ctx.fill();
+
+      var gradBR = ctx.createLinearGradient(W - 560, H - 420, W, H);
+      gradBR.addColorStop(0, '#28d08a');
+      gradBR.addColorStop(0.5, '#5b2c86');
+      gradBR.addColorStop(1, '#1e1338');
+      ctx.fillStyle = gradBR;
+      ctx.beginPath();
+      ctx.moveTo(W, H);
+      ctx.lineTo(W - 540, H);
+      ctx.lineTo(W, H - 390);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(W - 470, H);
+      ctx.lineTo(W - 575, H);
+      ctx.lineTo(W, H - 415);
+      ctx.lineTo(W, H - 340);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top-Right & Bottom-Left Mint/Gold geometric corner accents
+      ctx.fillStyle = 'rgba(40, 208, 138, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(W, 0); ctx.lineTo(W - 310, 0); ctx.lineTo(W, 240); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(0, H); ctx.lineTo(310, H); ctx.lineTo(0, H - 240); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // Ornate Multi-Color Outer Frame
+      ctx.strokeStyle = '#5b2c86';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(54, 54, W - 108, H - 108);
+
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(74, 74, W - 148, H - 148);
+
+      ctx.strokeStyle = '#28d08a';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(86, 86, W - 172, H - 172);
+    } else {
+      // REGULAR PARTICIPANT: Lebih soft dan less color (putih bersih, bingkai tipis slate-lavender/sage lembut)
+      ctx.save();
+      ctx.fillStyle = 'rgba(165, 152, 199, 0.07)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(320, 0); ctx.lineTo(0, 220); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(W, H); ctx.lineTo(W - 320, H); ctx.lineTo(W, H - 220); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(56, 56, W - 112, H - 112);
+
+      ctx.strokeStyle = '#d8d4e8';
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(74, 74, W - 148, H - 148);
+
+      ctx.strokeStyle = '#bcead7';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(84, 84, W - 168, H - 168);
+    }
+
+    // 2. 4 Header Logos (Kemenag, MTsN 6 Tulungagung, Milad 31, Genza)
+    var logoSlots = [
+      loadedAssets.kemenag,
+      loadedAssets.madrasah,
+      loadedAssets.milad,
+      loadedAssets.partner
+    ];
+    var logoCount = 4;
+    var logoBoxW = 148;
+    var logoBoxH = 126;
+    var logoGap = 46;
+    var totalLogoRowW = logoCount * logoBoxW + (logoCount - 1) * logoGap;
+    var logoStartX = (W - totalLogoRowW) / 2;
+    var logoY = 122;
+
+    logoSlots.forEach(function (asset, idx) {
+      var lx = logoStartX + idx * (logoBoxW + logoGap);
+      if (asset) {
+        if (idx === 3) {
+          // Genza / Rekanan rectangular badge container soft
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = isGolden ? 'rgba(91, 44, 134, 0.2)' : 'rgba(148, 163, 184, 0.25)';
+          ctx.lineWidth = 2;
+          drawRoundedBox(ctx, lx - 18, logoY + 8, logoBoxW + 36, logoBoxH - 16, 16);
+          ctx.fill();
+          ctx.stroke();
+          drawImageFitInBox(ctx, asset, lx - 10, logoY + 14, logoBoxW + 20, logoBoxH - 28, 1);
+        } else {
+          drawImageFitInBox(ctx, asset, lx, logoY, logoBoxW, logoBoxH, 1);
+        }
+      }
+    });
+
+    // 3. Judul & Nomor Sertifikat
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isGolden ? '#0c8554' : '#64748b';
+    ctx.font = '800 26px Montserrat, Arial, sans-serif';
+    ctx.fillText('MILAD KE-31 MTsN 6 TULUNGAGUNG · KOMPAKBIMA 2027', W / 2, 294);
+
+    var mainTitle = isGolden
+      ? String(cfg.goldenTitle || 'Sertifikat Golden Ticket')
+      : String(cfg.regularTitle || 'Sertifikat Peserta Kompak Bima');
+
+    ctx.font = '900 76px Montserrat, Georgia, serif';
+    if (isGolden) {
+      var titleGrad = ctx.createLinearGradient(W * 0.25, 0, W * 0.75, 0);
+      titleGrad.addColorStop(0, '#1e1338');
+      titleGrad.addColorStop(0.5, '#b45309');
+      titleGrad.addColorStop(1, '#0c8554');
+      ctx.fillStyle = titleGrad;
+    } else {
+      ctx.fillStyle = '#334155';
+    }
+    ctx.fillText(mainTitle.toUpperCase(), W / 2, 376);
+
+    // Decorative Divider under Title
+    ctx.strokeStyle = isGolden ? '#f59e0b' : '#cbd5e1';
+    ctx.lineWidth = isGolden ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 340, 398);
+    ctx.lineTo(W / 2 + 340, 398);
+    ctx.stroke();
+
+    var certNumber = resolveCertificateNumber(participant, cfg, pageIdx);
+    ctx.fillStyle = isGolden ? '#4c1d95' : '#475569';
+    ctx.font = '700 28px Montserrat, monospace, sans-serif';
+    ctx.fillText('Nomor: ' + certNumber, W / 2, 444);
+
+    // 4. Nama & Identitas Peserta
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 27px "Open Sans", Arial, sans-serif';
+    ctx.fillText('Diberikan dengan hormat kepada:', W / 2, 510);
+
+    var pName = String((participant && participant.nama) || 'Nama Peserta').toUpperCase();
+    ctx.fillStyle = isGolden ? '#1e1338' : '#1e293b';
+    var nameFontSize = pName.length > 30 ? 54 : 66;
+    ctx.font = '900 ' + nameFontSize + 'px Montserrat, Georgia, serif';
+    ctx.fillText(pName, W / 2, 588);
+
+    // Subtle underline under participant name
+    ctx.strokeStyle = isGolden ? '#28d08a' : '#cbd5e1';
+    ctx.lineWidth = isGolden ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 480, 610);
+    ctx.lineTo(W / 2 + 480, 610);
+    ctx.stroke();
+
+    var pSchool = (participant && participant.asalSekolah) || '-';
+    var pRegNo = (participant && (participant.nomorTes || participant.registrationCode)) || '-';
+    ctx.fillStyle = isGolden ? '#3b2566' : '#475569';
+    ctx.font = '700 28px "Open Sans", Arial, sans-serif';
+    ctx.fillText(pSchool + '   ·   No. Peserta: ' + pRegNo, W / 2, 656);
+
+    // Keterangan Capaian / Golden Ticket
+    ctx.fillStyle = isGolden ? '#1f2937' : '#475569';
+    ctx.font = '500 26px "Open Sans", Arial, sans-serif';
+    var rankTxt = participant && participant.peringkat ? ('#' + participant.peringkat) : '-';
+    var descText = isGolden
+      ? ('Sebagai PERAIH GOLDEN TICKET (Peringkat ' + rankTxt + ') pada Tryout KOMPAK BIMA Tahun 2027 dan dinyatakan LOLOS SELEKSI UJIAN TULIS pada Seleksi Penerimaan Murid Baru (SPMB) MTsN 6 Tulungagung.')
+      : ('Telah berpartisipasi aktif sebagai Peserta Tryout KOMPAK BIMA Tahun 2027 (Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama) yang diselenggarakan oleh MTsN 6 Tulungagung bersama Genza Education cabang Kalangbret.');
+    var afterDescY = wrapCanvasText(ctx, descText, W / 2, 712, 1840, 38);
+
+    if (isGolden) {
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      drawRoundedBox(ctx, W / 2 - 390, afterDescY + 4, 780, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#92400e';
+      ctx.font = '800 24px Montserrat, Arial, sans-serif';
+      ctx.fillText('★  GOLDEN TICKET · LOLOS SELEKSI UJIAN TULIS SPMB  ★', W / 2, afterDescY + 36);
+      afterDescY += 66;
+    } else {
+      afterDescY += 16;
+    }
+
+    // 5. Tabel / Kotak Nilai Detail Peserta
+    var defaultMapels = ['Bahasa Indonesia', 'IPA', 'Matematika', 'Pendidikan Agama'];
+    var rawDetails = (participant && Array.isArray(participant.nilaiDetail) && participant.nilaiDetail.length > 0)
+      ? participant.nilaiDetail
+      : defaultMapels.map(function (m) { return { mapel: m, nilai: '-' }; });
+
+    var cards = rawDetails.map(function (d) {
+      return { label: d.mapel, val: (d.nilai !== null && d.nilai !== undefined && d.nilai !== '') ? String(d.nilai) : '-' };
+    });
+    cards.push({
+      label: 'Skor Akhir',
+      val: (participant && participant.skorAkhir != null) ? String(participant.skorAkhir) : '-',
+      highlight: true
+    });
+    cards.push({
+      label: 'Peringkat',
+      val: (participant && participant.peringkat) ? ('#' + participant.peringkat) : '-',
+      highlight: true
+    });
+
+    var cardCount = cards.length;
+    var boxAreaW = Math.min(2040, cardCount * 285);
+    var boxGap = 20;
+    var cardW = (boxAreaW - (cardCount - 1) * boxGap) / cardCount;
+    var cardH = 122;
+    var boxStartX = (W - boxAreaW) / 2;
+    var boxY = Math.max(afterDescY + 8, 845);
+
+    ctx.fillStyle = isGolden ? 'rgba(30, 19, 56, 0.04)' : 'rgba(248, 250, 252, 0.9)';
+    ctx.strokeStyle = isGolden ? 'rgba(91, 44, 134, 0.25)' : '#cbd5e1';
+    ctx.lineWidth = 2.5;
+    drawRoundedBox(ctx, boxStartX - 24, boxY - 18, boxAreaW + 48, cardH + 36, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    cards.forEach(function (item, idx) {
+      var cx = boxStartX + idx * (cardW + boxGap);
+      if (isGolden) {
+        ctx.fillStyle = item.highlight ? '#1e1338' : '#ffffff';
+        ctx.strokeStyle = item.highlight ? '#f59e0b' : 'rgba(40, 208, 138, 0.55)';
+      } else {
+        ctx.fillStyle = item.highlight ? '#f1f5f9' : '#ffffff';
+        ctx.strokeStyle = '#cbd5e1';
+      }
+      ctx.lineWidth = 2.2;
+      drawRoundedBox(ctx, cx, boxY, cardW, cardH, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = (isGolden && item.highlight) ? '#a7f3d0' : '#64748b';
+      ctx.font = '700 20px Montserrat, Arial, sans-serif';
+      var lbl = item.label.length > 18 ? (item.label.slice(0, 17) + '…') : item.label;
+      ctx.fillText(lbl, cx + cardW / 2, boxY + 42);
+
+      ctx.fillStyle = (isGolden && item.highlight) ? '#fbbf24' : (isGolden ? '#1e1338' : '#334155');
+      ctx.font = '900 40px Montserrat, Arial, sans-serif';
+      ctx.fillText(item.val, cx + cardW / 2, boxY + 95);
+    });
+
+    // 6. Tanggal & 3 Penandatangan (Ketua Panitia, Kepala Madrasah, Branch Manager Genza)
+    var footerTopY = boxY + cardH + 54;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 25px "Open Sans", Arial, sans-serif';
+    ctx.fillText(String(cfg.cityDate || 'Tulungagung, 24 Januari 2027'), W / 2, footerTopY);
+
+    var ketuaCfg = cfg.ketuaPanitia || {};
+    var kepalaCfg = cfg.kepalaMadrasah || {};
+    var rekananCfg = cfg.rekanan || {};
+
+    var cols = [
+      {
+        cx: 480,
+        role: ketuaCfg.roleLabel || 'Ketua Panitia KOMPAKBIMA',
+        sub: '',
+        name: ketuaCfg.name || 'Fatatik Nuriana',
+        nip: ketuaCfg.nip || '',
+        stamp: loadedAssets.ketuaStamp,
+        ttd: loadedAssets.ketuaTtd
+      },
+      {
+        cx: W / 2,
+        role: kepalaCfg.roleLabel || 'Kepala MTsN 6 Tulungagung',
+        sub: '',
+        name: kepalaCfg.name || 'Sri Utami, M.Pd.I',
+        nip: kepalaCfg.nip || '',
+        stamp: loadedAssets.kepalaStamp,
+        ttd: loadedAssets.kepalaTtd
+      },
+      {
+        cx: W - 480,
+        role: rekananCfg.roleLabel || 'Branch Manager Genza Education',
+        sub: rekananCfg.subLabel || 'Cabang Kalangbret, Kabupaten Tulungagung',
+        name: rekananCfg.name || 'Atik Agustina, M.Pd',
+        nip: '',
+        stamp: loadedAssets.rekananStamp,
+        ttd: loadedAssets.rekananTtd
+      }
+    ];
+
+    var roleY = footerTopY + 52;
+    cols.forEach(function (col) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isGolden ? '#1e1338' : '#334155';
+      ctx.font = '700 24px Montserrat, Arial, sans-serif';
+      ctx.fillText(col.role, col.cx, roleY);
+
+      if (col.sub) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 20px "Open Sans", Arial, sans-serif';
+        ctx.fillText(col.sub, col.cx, roleY + 30);
+      }
+
+      // Layering Stempel (kiri, bawah) & TTD (kanan, atas) dengan 20% tumpuk:
+      // 20% kanan stempel menumpuk 20% kiri TTD.
+      var boxW = 200;
+      var boxH = 178;
+      var overlapW = boxW * 0.20;
+      var groupTotalW = boxW * 2 - overlapW;
+      var sigY = roleY + 42;
+
+      if (col.stamp && col.ttd) {
+        var stampX = col.cx - groupTotalW / 2;
+        var ttdX = stampX + boxW - overlapW;
+        // Layer bawah: Stempel (kiri)
+        drawImageFitInBox(ctx, col.stamp, stampX, sigY, boxW, boxH, 0.88);
+        // Layer atas: TTD (kanan, menumpuk 20%)
+        drawImageFitInBox(ctx, col.ttd, ttdX, sigY, boxW, boxH, 1.0);
+      } else if (col.stamp) {
+        drawImageFitInBox(ctx, col.stamp, col.cx - boxW / 2, sigY, boxW, boxH, 0.88);
+      } else if (col.ttd) {
+        drawImageFitInBox(ctx, col.ttd, col.cx - boxW / 2, sigY, boxW, boxH, 1.0);
+      }
+
+      var nameY = roleY + 258;
+      ctx.fillStyle = '#111827';
+      ctx.font = '800 26px Montserrat, Arial, sans-serif';
+      ctx.fillText(col.name, col.cx, nameY);
+
+      // Garis bawah nama
+      var nw = Math.max(290, ctx.measureText(col.name).width + 36);
+      ctx.strokeStyle = isGolden ? '#5b2c86' : '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(col.cx - nw / 2, nameY + 10);
+      ctx.lineTo(col.cx + nw / 2, nameY + 10);
+      ctx.stroke();
+
+      if (col.nip && String(col.nip).trim() !== '') {
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 21px Montserrat, monospace, sans-serif';
+        ctx.fillText('NIP. ' + String(col.nip).trim(), col.cx, nameY + 38);
+      }
+    });
+
+    return canvas;
+  }
+
+  async function renderCertificatesAsImages(participants, certCfg) {
+    var list = (participants || []).filter(Boolean);
+    if (list.length === 0) {
+      throw new Error('Tidak ada peserta yang dipilih untuk sertifikat.');
+    }
+    if (global.document && global.document.fonts && global.document.fonts.ready) {
+      try { await global.document.fonts.ready; } catch (e) {}
+    }
+    var assets = await preloadAllCertificateAssets(certCfg);
+    return list.map(function (p, idx) {
+      var canvas = renderCertificateCanvas(p, certCfg, assets, idx);
+      return {
+        participant: p,
+        dataUrl: canvas.toDataURL('image/png')
+      };
+    });
+  }
+
+  async function downloadCertificatePdf(participants, certCfg, fileName) {
+    var JsPDF = getJsPdf();
+    var rendered = await renderCertificatesAsImages(participants, certCfg);
+    var doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    rendered.forEach(function (item, idx) {
+      if (idx > 0) doc.addPage();
+      doc.addImage(item.dataUrl, 'PNG', 0, 0, 297, 210);
+    });
+    var fallbackName = rendered.length === 1
+      ? ('Sertifikat-' + (rendered[0].participant.goldenTicket ? 'GoldenTicket-' : 'Peserta-') + rendered[0].participant.registrationCode + '.pdf')
+      : 'Sertifikat-KOMPAKBIMA-2027.pdf';
+    doc.save(fileName || fallbackName);
+  }
+
+  async function printCertificateAuto(participants, certCfg) {
+    var rendered = await renderCertificatesAsImages(participants, certCfg);
+    var existing = document.getElementById('kpb-cert-print-iframe');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    var iframe = document.createElement('iframe');
+    iframe.id = 'kpb-cert-print-iframe';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '1px';
+    iframe.style.height = '1px';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    document.body.appendChild(iframe);
+
+    var pagesHtml = rendered.map(function (item) {
+      return '<div class="cert-page"><img src="' + item.dataUrl + '" alt="Sertifikat KOMPAKBIMA" /></div>';
+    }).join('');
+
+    var htmlDoc = '<!doctype html><html><head><meta charset="utf-8"><title>Cetak Sertifikat KOMPAKBIMA</title>' +
+      '<style>' +
+      '@page { size: A4 landscape; margin: 0; }' +
+      'html, body { margin: 0; padding: 0; background: #ffffff; }' +
+      '.cert-page { width: 297mm; height: 210mm; page-break-after: always; overflow: hidden; display: flex; align-items: center; justify-content: center; }' +
+      '.cert-page:last-child { page-break-after: auto; }' +
+      '.cert-page img { width: 297mm; height: 210mm; display: block; object-fit: contain; }' +
+      '</style></head><body>' + pagesHtml + '</body></html>';
+
+    var win = iframe.contentWindow;
+    var doc = win.document;
+    doc.open();
+    doc.write(htmlDoc);
+    doc.close();
+
+    setTimeout(function () {
+      try {
+        win.focus();
+        win.print();
+      } catch (e) {
+        window.print();
+      }
+    }, 350);
+  }
+
   // ---- EXCEL UTILS (SheetJS XLSX) ----
   function getXlsx() {
     if (!global.XLSX) {
@@ -783,9 +1421,24 @@
     }).filter(function (r) { return Boolean(r.registrationCode); });
   }
 
+  function getDetailScoreMap(p) {
+    var map = { bindo: '', ipa: '', mat: '', agama: '' };
+    var arr = Array.isArray(p && p.nilaiDetail) ? p.nilaiDetail : [];
+    arr.forEach(function (d) {
+      if (!d || !d.mapel) return;
+      var k = normKey(d.mapel);
+      if (k.indexOf('indonesia') !== -1 || k.indexOf('bindo') !== -1) map.bindo = d.nilai;
+      else if (k === 'ipa' || k.indexOf('pengetahuanalam') !== -1) map.ipa = d.nilai;
+      else if (k.indexOf('matematika') !== -1 || k === 'mat' || k === 'mtk') map.mat = d.nilai;
+      else if (k.indexOf('agama') !== -1 || k === 'pai') map.agama = d.nilai;
+    });
+    return map;
+  }
+
   function downloadRankingsTemplate(participants) {
     var XLSX = getXlsx();
     var data = (participants || []).map(function (p) {
+      var sm = getDetailScoreMap(p);
       return {
         registration_code: p.registrationCode,
         nama: p.nama,
@@ -793,7 +1446,12 @@
         nomor_tes: p.nomorTes || '',
         peringkat: p.peringkat || '',
         skor_akhir: p.skorAkhir != null ? p.skorAkhir : '',
-        golden_ticket: p.goldenTicket ? 'YA' : 'TIDAK'
+        golden_ticket: p.goldenTicket ? 'YA' : 'TIDAK',
+        nomor_sertifikat: p.nomorSertifikat || '',
+        nilai_bahasa_indonesia: sm.bindo,
+        nilai_ipa: sm.ipa,
+        nilai_matematika: sm.mat,
+        nilai_pendidikan_agama: sm.agama
       };
     });
     if (data.length === 0) {
@@ -804,7 +1462,12 @@
         nomor_tes: '27-001',
         peringkat: 1,
         skor_akhir: 95.5,
-        golden_ticket: 'YA'
+        golden_ticket: 'YA',
+        nomor_sertifikat: '001/KPB-31/MTsN6.TA/I/2027',
+        nilai_bahasa_indonesia: 96,
+        nilai_ipa: 94,
+        nilai_matematika: 97,
+        nilai_pendidikan_agama: 95
       }];
     }
     var ws = XLSX.utils.json_to_sheet(data);
@@ -823,8 +1486,21 @@
       var code = getField(row, ['registrationcode', 'kodependaftaran', 'kode']);
       if (!code) return;
       var rankStr = getField(row, ['peringkat', 'rank', 'juara']);
-      var scoreStr = getField(row, ['skorakhir', 'nilai', 'skor']);
+      var scoreStr = getField(row, ['skorakhir', 'nilaiakhir', 'skor']);
       var goldenStr = getField(row, ['goldenticket', 'golden', 'tiket']).toUpperCase();
+      var certNoStr = getField(row, ['nomorsertifikat', 'nosertifikat', 'sertifikatno']);
+
+      var sBindo = getField(row, ['nilaibahasaindonesia', 'bahasaindonesia', 'bindo', 'nilaibindo']);
+      var sIpa = getField(row, ['nilaiipa', 'ipa']);
+      var sMat = getField(row, ['nilaimatematika', 'matematika', 'mtk', 'nilaimtk']);
+      var sAgama = getField(row, ['nilaipendidikanagama', 'pendidikanagama', 'nilaiagama', 'agama', 'pai']);
+
+      var nilaiDetail = [];
+      if (sBindo !== '') nilaiDetail.push({ mapel: 'Bahasa Indonesia', nilai: isFinite(Number(sBindo)) ? Number(sBindo) : sBindo });
+      if (sIpa !== '') nilaiDetail.push({ mapel: 'IPA', nilai: isFinite(Number(sIpa)) ? Number(sIpa) : sIpa });
+      if (sMat !== '') nilaiDetail.push({ mapel: 'Matematika', nilai: isFinite(Number(sMat)) ? Number(sMat) : sMat });
+      if (sAgama !== '') nilaiDetail.push({ mapel: 'Pendidikan Agama', nilai: isFinite(Number(sAgama)) ? Number(sAgama) : sAgama });
+
       var peringkat = Number(rankStr);
       var skorAkhir = scoreStr !== '' ? Number(scoreStr) : null;
       var goldenTicket = goldenStr === 'YA' || goldenStr === 'YES' || goldenStr === 'TRUE' || goldenStr === '1'
@@ -833,7 +1509,9 @@
         registrationCode: code,
         peringkat: isFinite(peringkat) ? peringkat : 0,
         skorAkhir: skorAkhir !== null && isFinite(skorAkhir) ? skorAkhir : null,
-        goldenTicket: goldenTicket
+        goldenTicket: goldenTicket,
+        nomorSertifikat: certNoStr,
+        nilaiDetail: nilaiDetail
       });
     });
     return out;
@@ -842,6 +1520,7 @@
   function exportAllParticipantsExcel(participants) {
     var XLSX = getXlsx();
     var rows = (participants || []).map(function (p) {
+      var sm = getDetailScoreMap(p);
       return {
         registration_code: p.registrationCode,
         jenis: p.registrationType,
@@ -862,7 +1541,12 @@
         test_password: p.testPassword || '',
         peringkat: p.peringkat || '',
         skor_akhir: p.skorAkhir != null ? p.skorAkhir : '',
-        golden_ticket: p.goldenTicket ? 'YA' : 'TIDAK'
+        golden_ticket: p.goldenTicket ? 'YA' : 'TIDAK',
+        nomor_sertifikat: p.nomorSertifikat || '',
+        nilai_bahasa_indonesia: sm.bindo,
+        nilai_ipa: sm.ipa,
+        nilai_matematika: sm.mat,
+        nilai_pendidikan_agama: sm.agama
       };
     });
     var ws = XLSX.utils.json_to_sheet(rows);
@@ -901,6 +1585,10 @@
     downloadCoordinatorCredentialPdf: downloadCoordinatorCredentialPdf,
     downloadRegistrationProofPdf: downloadRegistrationProofPdf,
     downloadTestCardPdf: downloadTestCardPdf,
+    downloadCertificatePdf: downloadCertificatePdf,
+    printCertificateAuto: printCertificateAuto,
+    renderCertificatesAsImages: renderCertificatesAsImages,
+    resolveCertificateNumber: resolveCertificateNumber,
     downloadKolektifTemplate: downloadKolektifTemplate,
     parseKolektifExcel: parseKolektifExcel,
     downloadTestCredentialsTemplate: downloadTestCredentialsTemplate,

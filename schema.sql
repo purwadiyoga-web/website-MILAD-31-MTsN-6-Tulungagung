@@ -62,6 +62,8 @@ CREATE TABLE IF NOT EXISTS kompakbima_participants (
   peringkat INT NULL,
   skor_akhir DECIMAL(6,2) NULL,
   golden_ticket TINYINT(1) NOT NULL DEFAULT 0,
+  nomor_sertifikat VARCHAR(80) NULL,
+  nilai_detail_json TEXT NULL,
 
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -78,6 +80,7 @@ CREATE TABLE IF NOT EXISTS kompakbima_settings (
   registration_open TINYINT(1) NOT NULL DEFAULT 0,
   exam_link TEXT NOT NULL,
   exam_link_enabled TINYINT(1) NOT NULL DEFAULT 0,
+  certificate_json LONGTEXT NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -102,8 +105,14 @@ CREATE TABLE IF NOT EXISTS kompakbima_webmaster_config (
 -- DATA STANDAR AWAL (Jadwal Buka/Tutup Pendaftaran Otomatis Sesuai Juknis + WIB)
 -- ============================================================================
 
-INSERT IGNORE INTO kompakbima_settings (id, registration_open, exam_link, exam_link_enabled)
-VALUES ('default', 0, '', 0);
+INSERT IGNORE INTO kompakbima_settings (id, registration_open, exam_link, exam_link_enabled, certificate_json)
+VALUES (
+  'default',
+  0,
+  '',
+  0,
+  '{"certificateEnabled":true,"goldenTitle":"Sertifikat Golden Ticket","regularTitle":"Sertifikat Peserta Kompak Bima","cityDate":"Tulungagung, 24 Januari 2027","numberTemplate":"{NO}/KPB-31/MTsN6.TA/I/2027","kemenagLogoUrl":"assets/images/cert/logo-kemenag.svg","madrasahLogoUrl":"assets/images/cert/logo-mtsn6.png","miladLogoUrl":"assets/images/favicon.png","partnerLogoUrl":"","ketuaPanitia":{"roleLabel":"Ketua Panitia KOMPAKBIMA","name":"Fatatik Nuriana","nip":"","signatureUrl":"","stampUrl":""},"kepalaMadrasah":{"roleLabel":"Kepala MTsN 6 Tulungagung","name":"Sri Utami, M.Pd.I","nip":"19731209 199903 2 001","signatureUrl":"assets/images/cert/ttd-kepala-madrasah.png","stampUrl":"assets/images/cert/stempel-madrasah.png"},"rekanan":{"roleLabel":"Branch Manager Genza Education","subLabel":"Cabang Kalangbret, Kabupaten Tulungagung","name":"Atik Agustina, M.Pd","signatureUrl":"assets/images/cert/ttd-genza.png","stampUrl":"assets/images/cert/stempel-genza.png"}}'
+);
 
 INSERT IGNORE INTO kompakbima_webmaster_config (id, site_json, events_json, webmaster_username, webmaster_passcode_hash, credential_key)
 VALUES (

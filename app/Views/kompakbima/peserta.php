@@ -76,27 +76,75 @@ document.addEventListener('DOMContentLoaded', function () {
           ? '<span class="text-red-600 dark:text-rose-300 font-bold">Perlu Perbaikan Data</span>'
           : '<span class="text-amber-700 dark:text-amber-300 font-bold">Menunggu Jadwal Verifikasi (' + U.escapeHtml(verifJadwal) + ')</span>');
 
+    var certCfg = (state.settings && state.settings.certificate) || {};
+    var certEnabled = certCfg.certificateEnabled !== false;
+    var hasResults = Boolean(
+      p.peringkat ||
+      p.goldenTicket ||
+      p.skorAkhir != null ||
+      (Array.isArray(p.nilaiDetail) && p.nilaiDetail.length > 0) ||
+      p.nomorSertifikat
+    );
+
     var resultHtml = '';
-    if (p.peringkat || p.goldenTicket) {
+    if (hasResults) {
+      var certTitle = p.goldenTicket
+        ? (certCfg.goldenTitle || 'Sertifikat Golden Ticket')
+        : (certCfg.regularTitle || 'Sertifikat Peserta Kompak Bima');
+      var certNumber = U.resolveCertificateNumber(p, certCfg);
+
+      var detailHtml = '';
+      if (Array.isArray(p.nilaiDetail) && p.nilaiDetail.length > 0) {
+        detailHtml =
+          '<div class="mt-4 pt-4 border-t border-th-border/70">' +
+            '<p class="text-[11px] font-heading font-bold uppercase tracking-wider text-th-ink-muted mb-2.5">Rincian Nilai Mata Pelajaran</p>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">' +
+              p.nilaiDetail.map(function (d) {
+                return '<div class="rounded-xl bg-th-surface border border-th-border px-3 py-2">' +
+                  '<p class="text-[11px] text-th-ink-muted truncate">' + U.escapeHtml(d.mapel) + '</p>' +
+                  '<p class="font-heading font-black text-base text-th-ink">' + U.escapeHtml(d.nilai != null ? d.nilai : '-') + '</p>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+      }
+
+      var certBtnsHtml = '';
+      if (certEnabled) {
+        certBtnsHtml =
+          '<div class="mt-4 pt-4 border-t border-th-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+            '<div>' +
+              '<p class="text-xs font-heading font-extrabold text-th-ink">' + U.escapeHtml(certTitle) + '</p>' +
+              '<p class="text-[11px] font-mono text-th-ink-muted mt-0.5">No. Sertifikat: <strong class="text-th-ink">' + U.escapeHtml(certNumber) + '</strong></p>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-2">' +
+              '<button id="btn-dl-cert" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full ' + (p.goldenTicket ? 'bg-amber-400 hover:bg-amber-300 text-brand-darker' : 'bg-brand-mint hover:bg-brand-mintHover text-brand-darker') + ' font-heading font-extrabold text-xs transition-colors">Unduh Sertifikat (PDF)</button>' +
+              '<button id="btn-print-cert" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-th-surface hover:bg-th-hover border border-th-border-strong text-th-ink font-heading font-bold text-xs transition-colors">Cetak Otomatis</button>' +
+            '</div>' +
+          '</div>';
+      }
+
       resultHtml =
         '<div class="rounded-2xl p-6 border ' + (p.goldenTicket ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-400/50' : 'bg-th-surface/90 dark:bg-th-surface/70 border-th-border') + '">' +
-          '<p class="text-xs font-heading font-bold uppercase tracking-wider ' + (p.goldenTicket ? 'text-amber-700 dark:text-amber-300' : 'text-th-accent-ink') + ' mb-2">Pengumuman Hasil Kompetisi &amp; Golden Ticket 200 Besar</p>' +
+          '<p class="text-xs font-heading font-bold uppercase tracking-wider ' + (p.goldenTicket ? 'text-amber-700 dark:text-amber-300' : 'text-th-accent-ink') + ' mb-2">Pengumuman Hasil Kompetisi &amp; Sertifikat KOMPAKBIMA</p>' +
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">' +
             '<div><p class="text-xs text-th-ink-muted">Peringkat Akhir</p><p class="font-heading font-black text-2xl text-th-ink">#' + U.escapeHtml(p.peringkat || '-') + '</p></div>' +
             '<div><p class="text-xs text-th-ink-muted">Skor Akhir</p><p class="font-heading font-black text-2xl text-th-ink">' + U.escapeHtml(p.skorAkhir != null ? p.skorAkhir : '-') + '</p></div>' +
             '<div>' +
               (p.goldenTicket
                 ? '<span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 text-brand-darker font-heading font-black text-xs">SELAMAT! PERAIH GOLDEN TICKET (200 BESAR)</span>'
-                : '<span class="inline-flex items-center px-4 py-2 rounded-full bg-th-surface-alt border border-th-border text-th-ink/80 font-heading font-bold text-xs">Belum Masuk Peringkat 200 Besar</span>') +
+                : '<span class="inline-flex items-center px-4 py-2 rounded-full bg-th-surface-alt border border-th-border text-th-ink/80 font-heading font-bold text-xs">Peserta KOMPAKBIMA 2027</span>') +
             '</div>' +
           '</div>' +
+          detailHtml +
+          certBtnsHtml +
         '</div>';
     } else {
       resultHtml =
         '<div class="rounded-2xl bg-th-surface/90 dark:bg-th-surface/60 border border-th-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
           '<div>' +
-            '<p class="text-xs font-heading font-bold uppercase tracking-wider text-th-accent-ink">Hasil Tes &amp; Status Golden Ticket</p>' +
-            '<p class="text-sm text-th-ink-muted mt-1">Peringkat dan kelulusan <strong class="text-th-ink">Golden Ticket 200 Besar</strong> akan diumumkan langsung di panel ini setelah penilaian selesai.</p>' +
+            '<p class="text-xs font-heading font-bold uppercase tracking-wider text-th-accent-ink">Hasil Tes, Sertifikat &amp; Status Golden Ticket</p>' +
+            '<p class="text-sm text-th-ink-muted mt-1">Peringkat, rincian nilai, sertifikat resmi, dan kelulusan <strong class="text-th-ink">Golden Ticket 200 Besar</strong> akan tersedia di panel ini setelah penilaian selesai.</p>' +
           '</div>' +
           '<span class="px-4 py-1.5 rounded-full bg-th-surface-alt border border-th-border text-xs font-heading font-semibold text-th-ink/80 shrink-0">Menunggu Hasil Tes</span>' +
         '</div>';
@@ -230,6 +278,40 @@ document.addEventListener('DOMContentLoaded', function () {
         showAlert(err.message, true);
       }
     });
+
+    var dlCertBtn = document.getElementById('btn-dl-cert');
+    if (dlCertBtn) {
+      dlCertBtn.addEventListener('click', async function () {
+        var origText = dlCertBtn.textContent;
+        dlCertBtn.disabled = true;
+        dlCertBtn.textContent = 'Menyiapkan PDF...';
+        try {
+          await U.downloadCertificatePdf([p], certCfg);
+        } catch (err) {
+          showAlert(err.message, true);
+        } finally {
+          dlCertBtn.disabled = false;
+          dlCertBtn.textContent = origText;
+        }
+      });
+    }
+
+    var printCertBtn = document.getElementById('btn-print-cert');
+    if (printCertBtn) {
+      printCertBtn.addEventListener('click', async function () {
+        var origText = printCertBtn.textContent;
+        printCertBtn.disabled = true;
+        printCertBtn.textContent = 'Menyiapkan Cetak...';
+        try {
+          await U.printCertificateAuto([p], certCfg);
+        } catch (err) {
+          showAlert(err.message, true);
+        } finally {
+          printCertBtn.disabled = false;
+          printCertBtn.textContent = origText;
+        }
+      });
+    }
 
     var startEditBtn = document.getElementById('btn-start-edit');
     if (startEditBtn) {

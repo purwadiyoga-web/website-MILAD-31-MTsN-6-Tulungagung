@@ -144,6 +144,60 @@ function validate_safe_link_or_asset(string $value): bool
     return validate_safe_http_url($trimmed);
 }
 
+function validate_safe_image_source(string $value): bool
+{
+    $trimmed = trim($value);
+    if ($trimmed === '') {
+        return true;
+    }
+    if (str_starts_with($trimmed, 'data:image/')) {
+        if (strlen($trimmed) > 1500000) {
+            return false;
+        }
+        return (bool)preg_match('#^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$#', $trimmed);
+    }
+    return validate_safe_link_or_asset($trimmed);
+}
+
+function save_certificate_image_data_url(string $dataUrl, string $filePrefix): ?string
+{
+    $trimmed = trim($dataUrl);
+    if (!preg_match('#^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$#', $trimmed, $m)) {
+        return null;
+    }
+    $raw = base64_decode($m[2], true);
+    if (!is_string($raw) || $raw === '' || strlen($raw) > 2500000) {
+        return null;
+    }
+    $info = @getimagesizefromstring($raw);
+    $mime = is_array($info) ? ($info['mime'] ?? '') : '';
+    $extMap = [
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+    ];
+    if (!isset($extMap[$mime])) {
+        return null;
+    }
+    $relDir = 'assets/images/cert';
+    $absDir = BASE_DIR . '/' . $relDir;
+    if (!is_dir($absDir)) {
+        @mkdir($absDir, 0755, true);
+    }
+    $safePrefix = sanitize_slug($filePrefix) ?: 'cert-img';
+    $fileName = $safePrefix . '-' . date('YmdHis') . '-' . bin2hex(random_bytes(3)) . '.' . $extMap[$mime];
+    $realDir = realpath($absDir);
+    $realBase = realpath(BASE_DIR);
+    if ($realDir === false || $realBase === false || !str_starts_with($realDir, $realBase . DIRECTORY_SEPARATOR)) {
+        return null;
+    }
+    $targetAbs = $realDir . DIRECTORY_SEPARATOR . $fileName;
+    if (@file_put_contents($targetAbs, $raw, LOCK_EX) === false) {
+        return null;
+    }
+    return $relDir . '/' . $fileName;
+}
+
 function is_valid_iso_date(string $value): bool
 {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {

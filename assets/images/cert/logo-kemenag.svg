@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Logo Kementerian Agama RI">
+  <defs>
+    <linearGradient id="kemenagGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#057a44"/>
+      <stop offset="100%" stop-color="#03542e"/>
+    </linearGradient>
+    <linearGradient id="kemenagGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer Gold Pentagon -->
+  <polygon points="120,10 226,86 186,216 54,216 14,86" fill="url(#kemenagGreen)" stroke="url(#kemenagGold)" stroke-width="8" stroke-linejoin="round"/>
+  <polygon points="120,18 217,89 180,208 60,208 23,89" fill="none" stroke="#022c18" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Top Star -->
+  <polygon points="120,38 125.2,52.8 141,53 128.4,62.5 133,77.5 120,68.6 107,77.5 111.6,62.5 99,53 114.8,52.8" fill="url(#kemenagGold)" stroke="#022c18" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Open Kitab Suci / Book -->
+  <g stroke="#022c18" stroke-width="1.8" stroke-linejoin="round">
+    <path d="M120 112 C104 104, 86 105, 76 112 L76 154 C88 148, 105 148, 120 156 Z" fill="#ffffff"/>
+    <path d="M120 112 C136 104, 154 105, 164 112 L164 154 C152 148, 135 148, 120 156 Z" fill="#ffffff"/>
+    <path d="M84 120 Q100 115 113 121 M84 129 Q100 124 113 130 M84 138 Q100 133 113 139" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <path d="M127 121 Q140 115 156 120 M127 130 Q140 124 156 129 M127 139 Q140 133 156 138" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <!-- Book Stand / Rekal -->
+    <path d="M98 156 L142 172 L134 176 L92 160 Z" fill="#111827"/>
+    <path d="M142 156 L98 172 L106 176 L148 160 Z" fill="#111827"/>
+  </g>
+  <!-- Left Cotton Branch -->
+  <g fill="none" stroke="#14532d" stroke-width="2.2">
+    <path d="M110 176 C74 166, 52 132, 62 84" stroke="#facc15" stroke-width="2.5"/>
+  </g>
+  <g fill="#ffffff" stroke="#064e3b" stroke-width="1.4">
+    <circle cx="59" cy="90" r="6.5"/>
+    <circle cx="56" cy="108" r="6.5"/>
+    <circle cx="58" cy="126" r="6.5"/>
+    <circle cx="65" cy="143" r="6.5"/>
+    <circle cx="76" cy="158" r="6.5"/>
+  </g>
+  <!-- Right Rice Stalk -->
+  <path d="M130 176 C166 166, 188 132, 178 84" fill="none" stroke="#facc15" stroke-width="2.5"/>
+  <g fill="#fde047" stroke="#022c18" stroke-width="1.1">
+    <ellipse cx="177" cy="88" rx="6" ry="3.2" transform="rotate(-25 177 88)"/>
+    <ellipse cx="182" cy="103" rx="6" ry="3.2" transform="rotate(-15 182 103)"/>
+    <ellipse cx="183" cy="118" rx="6" ry="3.2" transform="rotate(-5 183 118)"/>
+    <ellipse cx="179" cy="133" rx="6" ry="3.2" transform="rotate(10 179 133)"/>
+    <ellipse cx="171" cy="148" rx="6" ry="3.2" transform="rotate(24 171 148)"/>
+    <ellipse cx="160" cy="160" rx="6" ry="3.2" transform="rotate(35 160 160)"/>
+  </g>
+  <!-- Ikhlas Beramal Ribbon -->
+  <path d="M52 178 Q120 198 188 178 L182 199 Q120 218 58 199 Z" fill="#ffffff" stroke="#022c18" stroke-width="2"/>
+  <text x="120" y="198" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="13.5" fill="#03542e" letter-spacing="0.4">IKHLAS BERAMAL</text>
+</svg>
