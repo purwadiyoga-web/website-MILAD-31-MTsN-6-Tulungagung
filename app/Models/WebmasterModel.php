@@ -77,6 +77,9 @@ class WebmasterModel
             'secretariatContactPerson' => 'Bapak Komari',
             'secretariatPhone' => '085856937701',
             'secretariatWhatsappUrl' => 'https://wa.me/6285856937701',
+            'secretariatContactPerson2' => 'Bu Efi Zuliantika',
+            'secretariatPhone2' => '085232883171',
+            'secretariatWhatsappUrl2' => 'https://wa.me/6285232883171',
             'secretariatEmail' => 'milad31@mtsn6tulungagung.sch.id',
             'instagramHandle' => '@mtsn6tulungagung',
             'officialWebsite' => 'https://mtsn6tulungagung.sch.id',
@@ -115,6 +118,8 @@ class WebmasterModel
         $merged = array_merge(self::getDefaultSiteConfig(), $site);
         $merged['miladNumber'] = max(1, (int)($merged['miladNumber'] ?? 31));
         $merged['secretariatWhatsappUrl'] = format_whatsapp_url((string)($merged['secretariatPhone'] ?? ''));
+        $phone2 = trim((string)($merged['secretariatPhone2'] ?? ''));
+        $merged['secretariatWhatsappUrl2'] = $phone2 !== '' ? format_whatsapp_url($phone2) : '';
         $siteUrl = trim((string)($merged['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id'));
         if ($siteUrl !== '' && !preg_match('#^https?://#i', $siteUrl)) {
             $siteUrl = 'https://' . ltrim($siteUrl, '/');
@@ -490,6 +495,8 @@ class WebmasterModel
                 'address' => 250,
                 'secretariatContactPerson' => 120,
                 'secretariatPhone' => 40,
+                'secretariatContactPerson2' => 120,
+                'secretariatPhone2' => 40,
                 'secretariatEmail' => 120,
                 'instagramHandle' => 80,
                 'websiteNote' => 250,

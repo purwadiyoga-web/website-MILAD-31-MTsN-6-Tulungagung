@@ -112,6 +112,8 @@ $nextNum = (int)($site['miladNumber'] ?? 31) + 1;
       <!-- Preserve contact & WA group fields when saving site settings -->
       <input type="hidden" name="secretariatContactPerson" value="<?= e($site['secretariatContactPerson'] ?? '') ?>" />
       <input type="hidden" name="secretariatPhone" value="<?= e($site['secretariatPhone'] ?? '') ?>" />
+      <input type="hidden" name="secretariatContactPerson2" value="<?= e($site['secretariatContactPerson2'] ?? '') ?>" />
+      <input type="hidden" name="secretariatPhone2" value="<?= e($site['secretariatPhone2'] ?? '') ?>" />
       <input type="hidden" name="secretariatEmail" value="<?= e($site['secretariatEmail'] ?? '') ?>" />
       <input type="hidden" name="instagramHandle" value="<?= e($site['instagramHandle'] ?? '') ?>" />
       <input type="hidden" name="officialWebsite" value="<?= e($site['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id') ?>" />

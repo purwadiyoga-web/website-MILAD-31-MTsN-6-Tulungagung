@@ -14,16 +14,27 @@ declare(strict_types=1);
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Nama CP Sekretariat *</label>
+          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Nama CP 1 Sekretariat *</label>
           <input name="secretariatContactPerson" type="text" required value="<?= e($site['secretariatContactPerson'] ?? '') ?>" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
         </div>
         <div>
-          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">No. HP / WhatsApp CP *</label>
+          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">No. HP / WhatsApp CP 1 *</label>
           <input name="secretariatPhone" type="tel" required value="<?= e($site['secretariatPhone'] ?? '') ?>" placeholder="085856937701" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
         </div>
         <div>
           <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Website Resmi Utama Madrasah (Footer)</label>
           <input name="officialWebsite" type="text" value="<?= e($site['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id') ?>" placeholder="https://mtsn6tulungagung.sch.id" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">Nama CP 2 Sekretariat (Opsional)</label>
+          <input name="secretariatContactPerson2" type="text" value="<?= e($site['secretariatContactPerson2'] ?? '') ?>" placeholder="Bu Efi Zuliantika" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
+        </div>
+        <div>
+          <label class="block text-xs font-heading font-bold text-th-ink-muted mb-1">No. HP / WhatsApp CP 2 (Opsional)</label>
+          <input name="secretariatPhone2" type="tel" value="<?= e($site['secretariatPhone2'] ?? '') ?>" placeholder="085232883171" class="w-full rounded-xl bg-th-surface-alt border border-th-border-strong px-3.5 py-2.5 text-sm text-th-ink" />
         </div>
       </div>
 

@@ -182,6 +182,8 @@ class UltramanController extends Controller
                 $payload = array_merge($current, [
                     'secretariatContactPerson' => $_POST['secretariatContactPerson'] ?? $current['secretariatContactPerson'],
                     'secretariatPhone' => $_POST['secretariatPhone'] ?? $current['secretariatPhone'],
+                    'secretariatContactPerson2' => $_POST['secretariatContactPerson2'] ?? ($current['secretariatContactPerson2'] ?? ''),
+                    'secretariatPhone2' => $_POST['secretariatPhone2'] ?? ($current['secretariatPhone2'] ?? ''),
                     'secretariatEmail' => $_POST['secretariatEmail'] ?? $current['secretariatEmail'],
                     'instagramHandle' => $_POST['instagramHandle'] ?? $current['instagramHandle'],
                     'officialWebsite' => $_POST['officialWebsite'] ?? ($current['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id'),

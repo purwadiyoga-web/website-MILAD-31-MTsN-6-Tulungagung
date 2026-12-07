@@ -154,6 +154,21 @@ require __DIR__ . '/../layouts/top.php';
           <span>CP <?= e(strtoupper((string)$site['editionLabel'])) ?>: <?= e($site['secretariatContactPerson'] ?? 'Bapak Komari') ?></span>
           <a href="<?= e($site['secretariatWhatsappUrl'] ?? format_whatsapp_url((string)($site['secretariatPhone'] ?? ''))) ?>" target="_blank" rel="noopener noreferrer" class="font-mono text-th-accent-ink underline hover:text-th-ink"><?= e($site['secretariatPhone']) ?></a>
         </span>
+        <?php
+          $cp2Name = trim((string)($site['secretariatContactPerson2'] ?? ''));
+          $cp2Phone = trim((string)($site['secretariatPhone2'] ?? ''));
+          $cp2WaUrl = !empty($site['secretariatWhatsappUrl2']) && $site['secretariatWhatsappUrl2'] !== '#'
+            ? (string)$site['secretariatWhatsappUrl2']
+            : format_whatsapp_url($cp2Phone);
+        ?>
+        <?php if ($cp2Name !== '' || $cp2Phone !== ''): ?>
+          <span class="inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-2xl sm:rounded-full bg-th-surface-alt border border-th-border text-th-ink/90 font-semibold max-w-full break-words">
+            <span>CP <?= e(strtoupper((string)$site['editionLabel'])) ?> (2): <?= e($cp2Name !== '' ? $cp2Name : 'Bu Efi Zuliantika') ?></span>
+            <?php if ($cp2Phone !== ''): ?>
+              <a href="<?= e($cp2WaUrl) ?>" target="_blank" rel="noopener noreferrer" class="font-mono text-th-accent-ink underline hover:text-th-ink"><?= e($cp2Phone) ?></a>
+            <?php endif; ?>
+          </span>
+        <?php endif; ?>
         <?php if ($isRegistrationActive && $waGroupUrl !== ''): ?>
           <a href="<?= e($waGroupUrl) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-mint text-brand-darker font-heading font-bold hover:bg-brand-mintHover">
             <span><?= e($waGroupLabel) ?></span>

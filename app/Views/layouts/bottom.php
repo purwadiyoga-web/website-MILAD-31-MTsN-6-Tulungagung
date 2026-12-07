@@ -61,6 +61,21 @@ $hideFooter = $hideFooter ?? false;
                 (<a href="<?= e($site['secretariatWhatsappUrl'] ?? format_whatsapp_url((string)($site['secretariatPhone'] ?? ''))) ?>" target="_blank" rel="noopener noreferrer" class="text-th-accent-ink hover:underline font-mono"><?= e($site['secretariatPhone']) ?></a>)
               </p>
               <?php
+                $cp2Name = trim((string)($site['secretariatContactPerson2'] ?? ''));
+                $cp2Phone = trim((string)($site['secretariatPhone2'] ?? ''));
+                $cp2WaUrl = !empty($site['secretariatWhatsappUrl2']) && $site['secretariatWhatsappUrl2'] !== '#'
+                  ? (string)$site['secretariatWhatsappUrl2']
+                  : format_whatsapp_url($cp2Phone);
+              ?>
+              <?php if ($cp2Name !== '' || $cp2Phone !== ''): ?>
+                <p class="tabular-nums">
+                  CP <?= e($site['editionLabel']) ?> (2): <strong class="text-th-ink"><?= e($cp2Name !== '' ? $cp2Name : 'Bu Efi Zuliantika') ?></strong>
+                  <?php if ($cp2Phone !== ''): ?>
+                    (<a href="<?= e($cp2WaUrl) ?>" target="_blank" rel="noopener noreferrer" class="text-th-accent-ink hover:underline font-mono"><?= e($cp2Phone) ?></a>)
+                  <?php endif; ?>
+                </p>
+              <?php endif; ?>
+              <?php
                 $officialWebUrl = trim((string)($site['officialWebsite'] ?? 'https://mtsn6tulungagung.sch.id'));
                 $officialWebLabel = preg_replace('#^https?://#i', '', rtrim($officialWebUrl, '/')) ?: 'mtsn6tulungagung.sch.id';
               ?>
