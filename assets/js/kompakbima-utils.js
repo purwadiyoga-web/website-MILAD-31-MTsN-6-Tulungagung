@@ -471,10 +471,9 @@
       doc.setTextColor(75, 85, 99);
       [
         '• Pendaftaran: 7 – 16 Januari 2027 (batas akhir pukul 12.00 WIB) | Biaya: Rp 30.000 | Siswa SD/MI Kelas VI.',
-        '• Verifikasi Data: 19 – 21 Januari 2027 (08.00–12.00 WIB, bawa print out ini) | Tryout: Minggu, 24 Jan 2027 (07.30 WIB).',
-        '• Mata Pelajaran Diujikan: Bahasa Indonesia, IPA, Matematika, dan Agama.',
-        '• 200 Golden Tiket: Peringkat terbaik lolos seleksi ujian tulis SPMB; pengumuman hasil Minggu, 24 Jan 2027 (12.00 WIB).',
-        '• Syarat Nomor Tes & Perubahan Data: Nomor Tes terbit setelah unggah Bukti Bayar; cetak ulang jika mengubah biodata.'
+        '• Verifikasi Data: 19 – 21 Januari 2027 (08.00–12.00 WIB, bawa print out ini & siapkan uang pendaftaran) | Tryout: 24 Jan 2027.',
+        '• Kuota Golden Tiket: 50% dari jumlah pendaftar (lolos tes tulis SPMB, hanya Tes Baca Al Quran) & uang pembinaan peringkat 1–3.',
+        '• Pengumuman Hasil: Minggu, 24 Jan 2027 (12.00 WIB) | Syarat Nomor Tes: unggah Bukti Bayar; cetak ulang jika ubah biodata.'
       ].forEach(function (line, idx) {
         doc.text(line, 16, y + 4.5 + idx * 4.1);
       });
@@ -578,10 +577,14 @@
       doc.setTextColor(75, 85, 99);
       doc.text('1. Kredensial Tes (Username Tes & Password Tes) terpisah dari akun login Portal Pendaftaran.', 16, y + 6);
       doc.text('2. Mata pelajaran yang diujikan: Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama.', 16, y + 11.5);
-      doc.text('3. Peringkat 200 besar hasil kompetisi berhak mendapatkan Golden Ticket (diumumkan melalui akun masing-masing).', 16, y + 17);
+      var gtCardLines = doc.splitTextToSize(
+        '3. Kuota Golden Tiket 50% dari jumlah pendaftar (lolos tes tulis SPMB MTsN 6 TA 2027/2028, hanya Tes Baca Al Quran); peringkat 1–3 dapat uang pembinaan.',
+        178
+      );
+      doc.text(gtCardLines, 16, y + 17);
 
       if ((partnerLogo && partnerLogo.dataUrl) || partnerName) {
-        var boxY = y + 25;
+        var boxY = y + 25 + Math.max(0, gtCardLines.length - 1) * 4.2;
         doc.setFillColor(248, 250, 252);
         doc.setDrawColor(226, 232, 240);
         doc.roundedRect(14, boxY, 182, 24, 2, 2, 'FD');
@@ -1037,7 +1040,7 @@
     ctx.font = '500 26px "Open Sans", Arial, sans-serif';
     var rankTxt = participant && participant.peringkat ? ('#' + participant.peringkat) : '-';
     var descText = isGolden
-      ? ('Sebagai PERAIH GOLDEN TICKET (Peringkat ' + rankTxt + ') pada Tryout KOMPAK BIMA Tahun 2027 dan dinyatakan LOLOS SELEKSI UJIAN TULIS pada Seleksi Penerimaan Murid Baru (SPMB) MTsN 6 Tulungagung.')
+      ? ('Sebagai PERAIH GOLDEN TICKET (Peringkat ' + rankTxt + ') pada Tryout KOMPAK BIMA Tahun 2027 dan dinyatakan LOLOS TES TULIS SPMB MTsN 6 Tulungagung Tahun Ajaran 2027/2028 (hanya mengikuti Tes Baca Al Quran).')
       : ('Telah berpartisipasi aktif sebagai Peserta Tryout KOMPAK BIMA Tahun 2027 (Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama) yang diselenggarakan oleh MTsN 6 Tulungagung bersama Genza Education cabang Kalangbret.');
     var afterDescY = wrapCanvasText(ctx, descText, W / 2, 680, 1840, 36);
 
@@ -1045,12 +1048,12 @@
       ctx.fillStyle = '#fef3c7';
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 3;
-      drawRoundedBox(ctx, W / 2 - 390, afterDescY + 4, 780, 46, 12);
+      drawRoundedBox(ctx, W / 2 - 420, afterDescY + 4, 840, 46, 12);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#92400e';
       ctx.font = '800 24px Montserrat, Arial, sans-serif';
-      ctx.fillText('★  GOLDEN TICKET · LOLOS SELEKSI UJIAN TULIS SPMB  ★', W / 2, afterDescY + 35);
+      ctx.fillText('★  GOLDEN TICKET · LOLOS TES TULIS SPMB 2027/2028  ★', W / 2, afterDescY + 35);
       afterDescY += 62;
     } else {
       afterDescY += 14;
@@ -1573,8 +1576,7 @@
 
       var peringkat = Number(rankStr);
       var skorAkhir = scoreStr !== '' ? Number(scoreStr) : null;
-      var goldenTicket = goldenStr === 'YA' || goldenStr === 'YES' || goldenStr === 'TRUE' || goldenStr === '1'
-        || (isFinite(peringkat) && peringkat >= 1 && peringkat <= 200 && goldenStr === '');
+      var goldenTicket = goldenStr === 'YA' || goldenStr === 'YES' || goldenStr === 'TRUE' || goldenStr === '1' || goldenStr === 'GOLDEN';
       out.push({
         registrationCode: code,
         peringkat: isFinite(peringkat) ? peringkat : 0,

@@ -19,7 +19,7 @@ class KompakbimaController extends Controller
             'site' => $site,
             'kompakbimaEvent' => get_event_by_slug('kompakbima', true),
             'pageTitle' => 'Portal KOMPAKBIMA — ' . ($site['eventName'] ?? 'MTsN 6 Tulungagung'),
-            'pageDescription' => 'Pendaftaran Mandiri, Kolektif Sekolah (.xlsx), Verifikasi Data, Kartu Tes, dan Pengumuman Golden Ticket 200 Besar KOMPAKBIMA.',
+            'pageDescription' => 'Pendaftaran Mandiri, Kolektif Sekolah (.xlsx), Verifikasi Data, Kartu Tes, dan Pengumuman Golden Ticket (Kuota 50% Pendaftar) KOMPAKBIMA.',
             'loadKompakbimaLibs' => true,
         ]);
     }
@@ -33,7 +33,7 @@ class KompakbimaController extends Controller
         $this->view('kompakbima/peserta', [
             'repo' => $this->repo,
             'pageTitle' => 'Dashboard Peserta KOMPAKBIMA',
-            'pageDescription' => 'Lengkapi biodata, unggah bukti pembayaran, cetak bukti pendaftaran, unduh Nomor Tes, dan pantau hasil Golden Ticket 200 besar.',
+            'pageDescription' => 'Lengkapi biodata, unggah bukti pembayaran, cetak bukti pendaftaran, unduh Nomor Tes, dan pantau hasil Golden Ticket (Kuota 50% Pendaftar).',
             'loadKompakbimaLibs' => true,
         ]);
     }
@@ -57,7 +57,7 @@ class KompakbimaController extends Controller
         $this->view('kompakbima/admin', [
             'repo' => $this->repo,
             'pageTitle' => 'Panel Admin Panitia — KOMPAKBIMA',
-            'pageDescription' => 'Verifikasi data & bukti pembayaran peserta, cetak bukti pendaftaran, kelola kredensial tes, peringkat Golden Ticket 200 Besar, dan link ujian.',
+            'pageDescription' => 'Verifikasi data & bukti pembayaran peserta, cetak bukti pendaftaran, kelola kredensial tes, peringkat Golden Ticket (Kuota 50% Pendaftar), dan link ujian.',
             'loadKompakbimaLibs' => true,
         ]);
     }

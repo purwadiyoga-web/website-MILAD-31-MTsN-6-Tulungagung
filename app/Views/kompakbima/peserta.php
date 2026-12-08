@@ -132,10 +132,13 @@ document.addEventListener('DOMContentLoaded', function () {
             '<div><p class="text-xs text-th-ink-muted">Skor Akhir</p><p class="font-heading font-black text-2xl text-th-ink">' + U.escapeHtml(p.skorAkhir != null ? p.skorAkhir : '-') + '</p></div>' +
             '<div>' +
               (p.goldenTicket
-                ? '<span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 text-brand-darker font-heading font-black text-xs">SELAMAT! PERAIH GOLDEN TICKET (200 BESAR)</span>'
+                ? '<span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 text-brand-darker font-heading font-black text-xs">SELAMAT! PERAIH GOLDEN TICKET (KUOTA 50%)</span>'
                 : '<span class="inline-flex items-center px-4 py-2 rounded-full bg-th-surface-alt border border-th-border text-th-ink/80 font-heading font-bold text-xs">Peserta KOMPAKBIMA 2027</span>') +
             '</div>' +
           '</div>' +
+          (p.goldenTicket
+            ? '<p class="mt-3 text-xs text-amber-800 dark:text-amber-200 font-medium">Dinyatakan <strong>LOLOS TES TULIS</strong> SPMB MTsN 6 Tulungagung Tahun Ajaran 2027/2028 sehingga hanya mengikuti Tes Baca Al Quran (Golden Ticket tidak dapat dipindahtangankan).</p>'
+            : '') +
           detailHtml +
           certBtnsHtml +
         '</div>';
@@ -144,7 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
         '<div class="rounded-2xl bg-th-surface/90 dark:bg-th-surface/60 border border-th-border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
           '<div>' +
             '<p class="text-xs font-heading font-bold uppercase tracking-wider text-th-accent-ink">Hasil Tes, Sertifikat &amp; Status Golden Ticket</p>' +
-            '<p class="text-sm text-th-ink-muted mt-1">Peringkat, rincian nilai, sertifikat resmi, dan kelulusan <strong class="text-th-ink">Golden Ticket 200 Besar</strong> akan tersedia di panel ini setelah penilaian selesai.</p>' +
+            '<p class="text-sm text-th-ink-muted mt-1">Peringkat, rincian nilai, sertifikat resmi, dan kelulusan <strong class="text-th-ink">Golden Ticket (Kuota 50% Pendaftar)</strong> akan tersedia di panel ini setelah penilaian selesai.</p>' +
           '</div>' +
           '<span class="px-4 py-1.5 rounded-full bg-th-surface-alt border border-th-border text-xs font-heading font-semibold text-th-ink/80 shrink-0">Menunggu Hasil Tes</span>' +
         '</div>';
@@ -244,7 +247,7 @@ document.addEventListener('DOMContentLoaded', function () {
         : '') +
 
       '<div class="rounded-xl bg-th-surface-alt/80 border border-th-border px-5 py-3.5 text-xs text-th-ink-muted">' +
-        'Catatan Penting: <strong class="text-th-ink">Jangan sampai kehilangan Bukti Pendaftaran</strong> dan cetak (print) untuk dibawa saat Verifikasi Data (' + U.escapeHtml(verifJadwal) + ').' +
+        'Catatan Penting: <strong class="text-th-ink">Jangan sampai kehilangan Bukti Pendaftaran</strong> dan cetak (print) untuk dibawa bersama uang pendaftaran saat Verifikasi Data (' + U.escapeHtml(verifJadwal) + ').' +
       '</div>' +
 
       resultHtml +

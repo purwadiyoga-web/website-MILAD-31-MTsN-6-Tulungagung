@@ -74,9 +74,8 @@ require __DIR__ . '/../layouts/top.php';
           <?= e($kompakbimaEvent['title'] ?? ('Portal Resmi KOMPAKBIMA ' . ($site['year'] ?? '2027'))) ?>
         </h1>
         <p class="text-sm text-th-ink-muted leading-relaxed">
-          Kompetisi mata pelajaran <strong class="text-th-ink">Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama</strong>.
-          Peserta <strong class="text-th-accent-ink">peringkat 200 besar</strong> hasil tes berhak mendapatkan
-          <strong class="text-th-ink">Golden Ticket</strong> yang diumumkan melalui akun masing-masing.
+          Tryout bagi <strong class="text-th-ink">siswa aktif SD/MI kelas VI</strong> mata pelajaran <strong class="text-th-ink">Bahasa Indonesia, IPA, Matematika, dan Pendidikan Agama</strong>.
+          Tersedia kuota <strong class="text-th-accent-ink">Golden Ticket 50% dari jumlah pendaftar</strong> (dinyatakan <strong class="text-th-ink">LOLOS TES TULIS</strong> SPMB MTsN 6 Tulungagung Tahun Ajaran 2027/2028 sehingga hanya mengikuti Tes Baca Al Quran) serta <strong class="text-th-ink">uang pembinaan</strong> bagi Peringkat 1, 2, dan 3.
         </p>
         <?php
           $partnerName = trim((string)($kompakbimaEvent['partner']['name'] ?? ''));
@@ -116,8 +115,8 @@ require __DIR__ . '/../layouts/top.php';
         </div>
         <div class="rounded-xl bg-th-surface-alt/80 border border-th-border px-4 py-3.5 min-w-0">
           <p class="text-th-ink-muted mb-1">Kuota Pendaftar</p>
-          <p class="font-heading font-extrabold text-sm sm:text-base text-th-ink break-words leading-snug"><?= e($kompakbimaEvent['schedule']['quota'] ?? 'Bebas') ?></p>
-          <p class="text-[11px] text-th-accent-ink mt-1">200 Besar Golden Ticket</p>
+          <p class="font-heading font-extrabold text-sm sm:text-base text-th-ink break-words leading-snug"><?= e($kompakbimaEvent['schedule']['quota'] ?? '50% dari Jumlah Pendaftar') ?></p>
+          <p class="text-[11px] text-th-accent-ink mt-1">Kuota 50% Golden Ticket · Juara 1–3 Uang Pembinaan</p>
         </div>
       </div>
     </div>
@@ -141,6 +140,46 @@ require __DIR__ . '/../layouts/top.php';
         <p class="text-sm font-semibold text-th-ink mt-1">B. Indo, IPA, Mat, Agama</p>
       </div>
     </div>
+
+    <?php
+      $juknisRuleGroups = is_array($kompakbimaEvent['juknis']['generalRules'] ?? null) ? $kompakbimaEvent['juknis']['generalRules'] : [];
+      $juknisPrizes = is_array($kompakbimaEvent['juknis']['prizes'] ?? null) ? $kompakbimaEvent['juknis']['prizes'] : [];
+    ?>
+    <?php if (count($juknisRuleGroups) > 0 || count($juknisPrizes) > 0): ?>
+      <details class="mt-4 rounded-xl bg-th-surface-alt/55 border border-th-border px-4 py-3 group">
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-3 text-xs font-heading font-bold text-th-ink hover:text-th-accent-ink transition-colors">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-th-accent-ink shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z"/></svg>
+            <span>Ketentuan &amp; Aturan Resmi KOMPAKBIMA (Sesuai Juknis 2027)</span>
+          </span>
+          <svg class="w-4 h-4 text-th-ink-muted shrink-0 transition-transform duration-200 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="mt-4 pt-4 border-t border-th-border space-y-4">
+          <?php if (count($juknisPrizes) > 0): ?>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <?php foreach ($juknisPrizes as $pz): ?>
+                <div class="rounded-xl bg-brand-mint/10 border border-brand-mint/35 px-4 py-3">
+                  <p class="text-[11px] font-heading font-extrabold uppercase tracking-wider text-th-accent-ink"><?= e((string)($pz['rank'] ?? '')) ?></p>
+                  <p class="text-xs text-th-ink mt-1 leading-relaxed"><?= e((string)($pz['reward'] ?? '')) ?></p>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <?php foreach ($juknisRuleGroups as $grp): ?>
+              <div class="rounded-xl bg-th-surface/85 border border-th-border px-4 py-3.5">
+                <h3 class="text-xs font-heading font-extrabold uppercase tracking-wider text-th-accent-ink mb-2"><?= e((string)($grp['title'] ?? 'Ketentuan')) ?></h3>
+                <ul class="space-y-1.5 text-xs text-th-ink-muted list-disc pl-4 leading-relaxed">
+                  <?php foreach ((array)($grp['items'] ?? []) as $item): ?>
+                    <li><?= e((string)$item) ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </details>
+    <?php endif; ?>
 
     <!-- Narahubung & Bantuan CP -->
     <div class="mt-4 pt-4 border-t border-th-border flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -291,7 +330,7 @@ require __DIR__ . '/../layouts/top.php';
         </li>
         <li class="flex items-start gap-3">
           <span class="w-6 h-6 rounded-full bg-brand-mint text-brand-darker font-heading font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
-          <span><strong class="text-th-ink">Cetak Bukti &amp; Pengumuman:</strong> bawa cetak PDF saat Verifikasi Data dan pantau status <strong class="text-th-accent-ink">Golden Ticket 200 Besar</strong> di dashboard akun.</span>
+          <span><strong class="text-th-ink">Cetak Bukti, Verifikasi &amp; Pengumuman:</strong> bawa print out PDF &amp; siapkan uang pendaftaran saat Verifikasi Data, lalu pantau hasil nilai, juara 1–3, &amp; status <strong class="text-th-accent-ink">Golden Ticket (Kuota 50% Pendaftar)</strong> di dashboard akun.</span>
         </li>
       </ol>
 
@@ -635,8 +674,8 @@ document.addEventListener('DOMContentLoaded', function () {
         '</div>' +
         '<div class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/40 p-4 text-xs sm:text-sm text-amber-900 dark:text-amber-100 space-y-1.5">' +
           '<p class="font-heading font-bold text-amber-800 dark:text-amber-300">PERINGATAN PENTING — JANGAN SAMPAI HILANG &amp; WAJIB DICETAK!</p>' +
-          '<p>1. Simpan lembar bukti ini karena memuat <strong>informasi login akun</strong> &amp; <strong>pengumuman hasil tes / Golden Ticket 200 Besar</strong> ada di dalam akun tersebut.</p>' +
-          '<p>2. <strong>CETAK (Print) Bukti Pendaftaran ini</strong> untuk dibawa saat Verifikasi Data pada jadwal: <strong>' + U.escapeHtml(verificationLabel) + '</strong>.</p>' +
+          '<p>1. Simpan lembar bukti ini karena memuat <strong>informasi login akun</strong> &amp; <strong>pengumuman hasil tes / Golden Ticket (Kuota 50% Pendaftar)</strong> ada di dalam akun tersebut.</p>' +
+          '<p>2. <strong>CETAK (Print) Bukti Pendaftaran ini</strong> untuk dibawa bersama uang pendaftaran saat Verifikasi Data pada jadwal: <strong>' + U.escapeHtml(verificationLabel) + '</strong>.</p>' +
         '</div>' +
         '<div class="flex flex-wrap gap-3">' +
           '<button id="btn-mandiri-redownload" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-th-surface-alt hover:bg-th-hover border border-th-border text-th-ink font-heading font-bold text-xs transition-colors">Unduh Ulang Bukti Pendaftaran (PDF)</button>' +
